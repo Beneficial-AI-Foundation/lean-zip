@@ -1,0 +1,21 @@
+# What VeriLib needs to certify lean-zip. VeriLib reads this file from the released commit.
+# lean-zip is a library: there are no downloads, so there is no [build] section, no
+# [platform.*] section and no output. It says WHAT is needed, never where to get it: no URLs.
+
+[app]
+slug = "lean-zip"
+version = "4.35.0-rc2"                              # lean-zip versions follow the Lean toolchain
+lean_toolchain = "leanprover/lean4:v4.35.0-rc2"    # must equal SRC/LEAN/lean-toolchain
+
+# The Lean code the certificate is about.
+[lean]
+src_dir = "SRC/LEAN"
+modules = ["Zip", "SPEC.ZipSpec", "PROOF.ZipProofs"]
+
+# Lake dependency `zipCommon` at the rev in SRC/LEAN/lake-manifest.json
+# (the GitHub archive of kim-em/lean-zip-common at that commit).
+[[source]]
+name = "zipCommon"
+version = "a9ffa91f53ff542c3ce96619d7b455d676e8ebc9"
+file = "lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz"
+sha256 = "656b54bb0ff186e98ec1e33c550744ed56508b7c5213b5177bc1fcbc42ae90c6"

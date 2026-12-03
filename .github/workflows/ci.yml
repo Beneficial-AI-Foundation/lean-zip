@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master]
 
+# The Lake project lives in SRC/LEAN (VeriApps standard layout).
+defaults:
+  run:
+    working-directory: SRC/LEAN
+
 jobs:
   build-and-test:
     # The shipped library + native test driver. Pure Lean: no system
@@ -16,6 +21,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install elan
+        working-directory: .
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -24,8 +30,8 @@ jobs:
         id: cache
         uses: actions/cache@v4
         with:
-          path: .lake
-          key: lake-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'Zip/**/*.lean', 'ZipTest/**/*.lean', 'ZipTest.lean', 'Zip.lean', 'c/**') }}
+          path: SRC/LEAN/.lake
+          key: lake-${{ hashFiles('SRC/LEAN/lean-toolchain', 'SRC/LEAN/lakefile.lean', 'SRC/LEAN/Zip/**/*.lean', 'SRC/LEAN/ZipTest/**/*.lean', 'SRC/LEAN/ZipTest.lean', 'SRC/LEAN/Zip.lean', 'SRC/LEAN/SPEC/**/*.lean', 'SRC/LEAN/PROOF/**/*.lean', 'SRC/LEAN/c/**') }}
           restore-keys: lake-
 
       - name: Clean stale Lake cache on fallback restore
@@ -55,6 +61,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y zlib1g-dev pkg-config
 
       - name: Install elan
+        working-directory: .
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -64,11 +71,11 @@ jobs:
         uses: actions/cache@v4
         with:
           # The conformance package builds the parent Zip library into the
-          # root .lake/, then its own targets into conformance/.lake/.
+          # SRC/LEAN/.lake/, then its own targets into conformance/.lake/.
           path: |
-            .lake
-            conformance/.lake
-          key: conformance-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'Zip/**/*.lean', 'c/**', 'conformance/**') }}
+            SRC/LEAN/.lake
+            SRC/LEAN/conformance/.lake
+          key: conformance-${{ hashFiles('SRC/LEAN/lean-toolchain', 'SRC/LEAN/lakefile.lean', 'SRC/LEAN/Zip/**/*.lean', 'SRC/LEAN/c/**', 'SRC/LEAN/conformance/**') }}
           restore-keys: conformance-
 
       - name: Clean stale Lake cache on fallback restore

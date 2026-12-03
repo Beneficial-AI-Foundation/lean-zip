@@ -10,15 +10,20 @@ Lean 4. Build system: Lake; toolchain per `lean-toolchain`.
     lake -d conformance build   # native↔zlib conformance suite (needs system zlib)
     lake -d conformance test
 
-Run from the project root. The main library needs no system C libraries;
+Run from the Lake project folder `SRC/LEAN` (VeriApps layout; see the
+repository's `AGENTS.md`). The main library needs no system C libraries;
 only `conformance/` needs zlib + pkg-config (NixOS: `nix-shell`).
 Lake caches `run_io` config (link flags) in `.lake/`; after environment
 changes use `lake -R build` or `rm -rf .lake conformance/.lake`.
 
-**Quality metric**: sorry count — `grep -rc sorry Zip/ || true` (must be 0 on master).
+**Quality metric**: sorry count — `grep -rc sorry SRC/LEAN/Zip/ || true` (must be 0 on master).
 
 ## Layout
 
+All paths below are under `SRC/LEAN/` (module names are unchanged).
+
+- `SPEC/`, `PROOF/` — the headline guarantees as named specs (`ZipSpec.<name>`)
+  with one proof each (`ZipProofs.<name>`); rules in `AGENTS.md`
 - `Zip/Native/` — the pure-Lean implementation
 - `Zip/Spec/` — formal specifications and correctness proofs
 - `ZipTest/` — native unit tests (register new modules in `ZipTest.lean`)

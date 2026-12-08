@@ -163,6 +163,9 @@ extern_lib libinflate_fast_ffi pkg := do
   buildStaticLib (pkg.staticLibDir / name) #[ffiO]
 
 lean_lib ZipTest where
+  -- only the test modules (ZipTest.*): the module ZipTest itself is the root of lean_exe test, and a module
+  -- that is both a library module and an executable root is refused by VeriLib's analysis (probe-lean)
+  roots := #[]
   globs := #[.submodules `ZipTest]
 
 @[default_target]

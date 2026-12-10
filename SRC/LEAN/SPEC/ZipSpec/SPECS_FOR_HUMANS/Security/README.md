@@ -3,7 +3,8 @@
 **Proved here:** nothing yet. This folder has no specs.
 
 What the existing proofs already say about untrusted input is in `../Correctness/`: whatever the
-decompressor accepts, the formal model of the DEFLATE standard decodes the same way.
+decompressor accepts, the formal model of the DEFLATE standard decodes the same way. The size
+limit against decompression bombs is proved in `../Stability/` (`decompressed_size_bounded`).
 
 ## Open obligations (wanted, not proved)
 

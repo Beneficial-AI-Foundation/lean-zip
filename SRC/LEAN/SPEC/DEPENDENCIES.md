@@ -6,17 +6,22 @@ the proof of `B`, directly or through helper lemmas. PRIMARY = used by no other 
 
 | Spec | Kind | Uses | Used by | Original theorem(s) |
 |---|---|---|---|---|
-| `adler32_correct` | PRIMARY | — | — | `Adler32.Native.updateBytes_eq_updateList`, `Adler32.Native.adler32_append`, `Adler32.Native.adler32_combine_eq_concat` |
-| `crc32_correct` | PRIMARY | — | — | `Crc32.Native.updateBytes_eq_updateList`, `Crc32.Native.crc32_append` |
+| `adler32_correct` | PRIMARY | — | — | `Adler32.Native.updateBytes_eq_updateList`, `Adler32.Native.adler32_append`, `Adler32.Native.adler32_combine_eq_concat`, `Adler32.Native.adler32_one_eq_checksum`, `Adler32.Spec.checksum_check_value` |
+| `compiled_matchers_equal_proved_matchers` | PRIMARY | — | — | `Zip.Native.Deflate.lz77ChainLazyIterPMergedH3Native_eq`, `Zip.Native.Deflate.lz77ChainLazyIterPMergedNoH3Native_eq` |
+| `crc32_correct` | PRIMARY | — | — | `Crc32.Native.updateBytes_eq_updateList`, `Crc32.Native.crc32_append`, `Crc32.Native.crc32_zero_eq_checksum`, `Crc32.Spec.checksum_check_value` |
+| `decompressed_size_bounded` | PRIMARY | — | — | `Zip.Native.Inflate.inflate_size_le`, `Zip.Native.GzipDecode.decompress_size_le`, `Zip.Native.ZlibDecode.decompress_size_le`, `Zip.Native.decompressAuto_size_le` |
+| `deflate_output_is_one_valid_stream` | PRIMARY | `huffman_prefix_free` | — | `Zip.Native.Deflate.isValidStreamFor_deflateRaw` |
 | `deflate_roundtrip` | PRIMARY | `huffman_prefix_free`, `inflate_matches_reference` | — | `Zip.Native.Deflate.inflate_deflateRaw` |
 | `gzip_header_bytes` | SECONDARY | — | `gzip_roundtrip` | `Zip.Native.GzipEncode.compress_header_bytes` |
-| `gzip_roundtrip` | PRIMARY | `gzip_header_bytes`, `gzip_trailer_crc32`, `gzip_trailer_isize`, `huffman_prefix_free` | — | `Zip.Native.gzip_decompressSingle_compress` |
+| `gzip_output_layout` | PRIMARY | — | — | `Zip.Native.GzipEncode.compress_layout` |
+| `gzip_roundtrip` | PRIMARY | `gzip_header_bytes`, `gzip_trailer_crc32`, `gzip_trailer_isize`, `huffman_prefix_free` | — | `Zip.Native.gzip_decompress_compress` |
 | `gzip_trailer_crc32` | SECONDARY | — | `gzip_roundtrip` | `Zip.Native.GzipEncode.compress_crc32` |
 | `gzip_trailer_isize` | SECONDARY | — | `gzip_roundtrip` | `Zip.Native.GzipEncode.compress_isize` |
-| `huffman_prefix_free` | SECONDARY | — | `deflate_roundtrip`, `gzip_roundtrip`, `inflate_follows_deflate_standard`, `inflate_matches_reference`, `zlib_roundtrip` | `Huffman.Spec.canonical_prefix_free` |
+| `huffman_prefix_free` | SECONDARY | — | `deflate_output_is_one_valid_stream`, `deflate_roundtrip`, `gzip_roundtrip`, `inflate_follows_deflate_standard`, `inflate_matches_reference`, `zlib_roundtrip` | `Huffman.Spec.canonical_prefix_free` |
 | `inflateBuf_matches_reference` | PRIMARY | — | — | `Zip.Native.InflateBuf.inflate_eq` |
 | `inflate_follows_deflate_standard` | PRIMARY | `huffman_prefix_free`, `inflate_matches_reference` | — | `Zip.Native.Inflate.decodesTo_of_inflate_eq_ok`, `Zip.Native.Inflate.inflate_ok_iff_decodesTo`, `Zip.Native.Inflate.inflate_of_isValidStreamFor` |
 | `inflate_matches_reference` | SECONDARY | `huffman_prefix_free` | `deflate_roundtrip`, `inflate_follows_deflate_standard` | `Zip.Native.Inflate.inflate_ok_iff_reference` |
 | `zlib_header_check` | SECONDARY | — | `zlib_roundtrip` | `Zip.Native.ZlibEncode.compress_header_check` |
-| `zlib_roundtrip` | PRIMARY | `huffman_prefix_free`, `zlib_header_check`, `zlib_trailer_adler32` | — | `Zip.Native.zlib_decompressSingle_compress` |
+| `zlib_output_layout` | PRIMARY | — | — | `Zip.Native.ZlibEncode.compress_layout` |
+| `zlib_roundtrip` | PRIMARY | `huffman_prefix_free`, `zlib_header_check`, `zlib_trailer_adler32` | — | `Zip.Native.zlib_decompress_compress` |
 | `zlib_trailer_adler32` | SECONDARY | — | `zlib_roundtrip` | `Zip.Native.ZlibEncode.compress_adler32` |

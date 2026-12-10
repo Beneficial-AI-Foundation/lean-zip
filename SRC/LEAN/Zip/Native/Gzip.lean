@@ -33,114 +33,157 @@ def scanToZero (data : ByteArray) (pos : Nat) : Nat :=
   else pos
 termination_by data.size - pos
 
-/-- Decompress a gzip stream (RFC 1952). Supports concatenated members.
-    Returns the decompressed data.
+/-- Upper bound on the number of concatenated members one call decodes. A stream
+    with exactly `maxMembers` members is accepted; one more is rejected. -/
+def maxMembers : Nat := 1000
+
+/-- DEFLATE cannot expand by more than 1032:1 (a 258-byte match costs at least
+    2 bits), so a trailer `ISIZE` above `1032 * input size` is necessarily forged.
+    Used to bound the speculative presize by the size of the input actually supplied. -/
+def maxExpansion : Nat := 1032
+
+/-- Does a gzip member (magic bytes `1f 8b`) start at `pos`? -/
+def hasMagic (data : ByteArray) (pos : Nat) : Bool :=
+  pos + 2 ≤ data.size && data[pos]! == 0x1f && data[pos + 1]! == 0x8b
+
+/-- Walk the member header starting at `pos` (RFC 1952 §2.3) and return the
+    offset just past its last field — not yet checked against the input size
+    (see `parseHeader`). -/
+def parseHeaderFields (data : ByteArray) (pos : Nat) : Except String Nat := do
+  if pos + 10 > data.size then throw "Gzip: truncated header"
+  let cm := data[pos + 2]!
+  let flg := data[pos + 3]!
+  unless cm == 8 do throw "Gzip: unsupported compression method"
+  unless flg &&& 0xE0 == 0 do throw "Gzip: reserved flag bits set"
+  -- Skip MTIME (4), XFL (1), OS (1)
+  let mut p := pos + 10
+  -- FEXTRA
+  if flg &&& 0x04 != 0 then
+    if p + 2 > data.size then throw "Gzip: truncated FEXTRA length"
+    let xlen := (Binary.readUInt16LE data p).toNat
+    p := p + 2 + xlen
+  -- FNAME (null-terminated)
+  if flg &&& 0x08 != 0 then
+    p := scanToZero data p
+    p := p + 1 -- skip NUL
+  -- FCOMMENT (null-terminated)
+  if flg &&& 0x10 != 0 then
+    p := scanToZero data p
+    p := p + 1
+  -- FHCRC: CRC-16 of the header bytes so far
+  if flg &&& 0x02 != 0 then
+    if p + 2 > data.size then throw "Gzip: header extends past end of input"
+    let expected := Binary.readUInt16LE data p
+    let actual := (Crc32.Native.crc32 0 (data.extract pos p)).toUInt16
+    unless actual == expected do throw "Gzip: header CRC mismatch"
+    p := p + 2
+  return p
+
+/-- Parse the member header starting at `pos` (RFC 1952 §2.3) and return the
+    offset of the DEFLATE stream that follows it.
+
+    Rejects a header shorter than the 10 fixed bytes, a compression method other
+    than 8, any reserved `FLG` bit (bits 5–7 — §2.3.1.2: "a compliant decompressor
+    must give an error indication if any reserved bit is non-zero"), optional fields
+    that run past the input, and an `FHCRC` (the low 16 bits of the CRC-32 of all
+    header bytes before it) that does not match. -/
+def parseHeader (data : ByteArray) (pos : Nat) : Except String Nat := do
+  let p ← parseHeaderFields data pos
+  if p > data.size then throw "Gzip: header extends past end of input"
+  return p
+
+/-- Decode one gzip member whose header starts at `pos`: parse the header, inflate
+    at most `memberMax` bytes, and verify the CRC-32 / ISIZE trailer. Returns the
+    member's data and the offset just past its trailer.
+
+    Exact-size fastloop for the single-member case (tar.gz, the dominant real
+    workload). For a stream with exactly one member, the trailing 8 bytes are
+    this member's trailer, so `ISIZE = readUInt32LE data (size - 4)` is the
+    exact decompressed length. We attempt the verified branch-free `uset`
+    fastloop (`inflateRawSized … (exact := true)`) only on the *first* member
+    (`first`) — for a later member the trailing ISIZE is not this member's
+    size — and only when the hint is bounded by `presizeCap`, by
+    `maxExpansion * data.size` (so a forged ISIZE on a tiny input cannot force a
+    large allocation), and by the member budget. The `memberMax < UInt32.size`
+    conjunct keeps ISIZE (which is the size *mod 2^32*) a genuinely exact hint.
+    The `USize` conjuncts are exactly the hypotheses of
+    `Zip.Native.inflateRawSized_agrees`, so the choice of decoder never changes
+    the decoded bytes or the returned `endPos` — unconditionally
+    (`Zip.Native.GzipDecode.inflateMember_eq`). A wrong hint makes the fastloop's
+    exact-size contract reject and fall back to the push `inflateRaw`. The
+    CRC32 / ISIZE trailer checks below stay integrity checks, not soundness
+    backstops. -/
+def decompressMember (data : ByteArray) (pos memberMax : Nat) (first : Bool) :
+    Except String (ByteArray × Nat) := do
+  let start ← parseHeader data pos
+  let (decompressed, endPos) ←
+    if first then
+      let isize := (Binary.readUInt32LE data (data.size - 4)).toNat
+      let exact := isize ≤ presizeCap && isize ≤ maxExpansion * data.size
+        && isize ≤ memberMax && memberMax < UInt32.size
+        && memberMax < USize.size && data.size < USize.size
+      Inflate.inflateRawSized data start memberMax (sizeHint := isize) (exact := exact)
+    else
+      Inflate.inflateRaw data start memberMax
+  -- Parse trailer: CRC32 (4 bytes LE) + ISIZE (4 bytes LE)
+  if endPos + 8 > data.size then throw "Gzip: truncated trailer"
+  let expectedCrc := Binary.readUInt32LE data endPos
+  let expectedSize := Binary.readUInt32LE data (endPos + 4)
+  -- Verify CRC32
+  let actualCrc := Crc32.Native.crc32 0 decompressed
+  unless actualCrc == expectedCrc do
+    throw s!"Gzip: CRC32 mismatch: expected {expectedCrc}, got {actualCrc}"
+  -- Verify size (mod 2^32)
+  let actualSize := decompressed.size.toUInt32
+  unless actualSize == expectedSize do
+    throw s!"Gzip: size mismatch: expected {expectedSize}, got {actualSize}"
+  return (decompressed, endPos + 8)
+
+/-- Member loop of `decompress`. `fuel` bounds the number of members still
+    allowed; `result` accumulates the output; `first` is true only before the
+    first member has been decoded.
+
+    The stream ends at the end of input **or** at the first position (after at
+    least one member) where no gzip magic starts — trailing bytes that are not a
+    gzip member are ignored, however many there are (as `gzip(1)` does). Bytes
+    that do start with the magic must form a complete, valid member. -/
+def decompressLoop (data : ByteArray) (maxOutputSize : Nat) (fuel pos : Nat)
+    (result : ByteArray) (first : Bool) : Except String ByteArray :=
+  if pos ≥ data.size then .ok result
+  else if !hasMagic data pos then
+    if first then .error "Gzip: invalid magic bytes" else .ok result
+  else
+    match fuel with
+    | 0 => .error "Gzip: too many concatenated members"
+    | fuel + 1 => do
+      -- Cap each member to the remaining budget so the total stays within
+      -- `maxOutputSize`.
+      let (decompressed, pos') ←
+        decompressMember data pos (maxOutputSize - result.size) first
+      let result := result ++ decompressed
+      if result.size > maxOutputSize then
+        throw "Gzip: total output exceeds maximum size"
+      decompressLoop data maxOutputSize fuel pos' result false
+
+/-- Decompress a gzip stream (RFC 1952). Supports concatenated members
+    (at most `maxMembers`). Returns the decompressed data.
 
     `maxOutputSize` (default 1 GiB) caps the *total* output across all
-    concatenated members as a zip-bomb guard. Unlike the FFI path, where
+    concatenated members as a zip-bomb guard; a successful result never exceeds
+    it (`Zip.Native.GzipDecode.decompress_size_le`). Unlike the FFI path, where
     `maxDecompressedSize := 0` means unlimited, here `0` rejects any
     non-empty output (the inner inflate guards compare
     `output.size + len > maxOutputSize`). The outer-loop guard raises an
     `Except` error containing `"Gzip: total output exceeds maximum size"`;
     the inner per-member `Inflate.inflateRaw` call also enforces the
-    bound and may surface `"Inflate: output exceeds maximum size"` first. -/
+    bound and may surface `"Inflate: output exceeds maximum size"` first.
+
+    Decoding what `GzipEncode.compress` produced returns the original data
+    (`Zip.Native.gzip_decompress_compress`). -/
 def decompress (data : ByteArray) (maxOutputSize : Nat := 1024 * 1024 * 1024) :
-    Except String ByteArray := do
-  if data.size < 10 then throw "Gzip: input too short for gzip header"
-  let mut pos : Nat := 0
-  let mut result : ByteArray := .empty
-  -- Tracks the very first member. `result.size == 0` is *not* a first-member test:
-  -- an empty member (or a run of them) leaves `result` empty, so it would let every
-  -- empty-prefix member re-attempt the speculative presize. A dedicated flag caps
-  -- the fastloop attempt at exactly one per stream.
-  let mut firstMember : Bool := true
-  -- Process concatenated gzip members
-  for _ in [:1000] do
-    if pos ≥ data.size then return result
-    -- Parse header (need 10 bytes: ID1, ID2, CM, FLG, MTIME[4], XFL, OS)
-    if hHdr : pos + 10 ≤ data.size then
-      -- Read all four header bytes up front so the bound `hHdr` is in scope
-      -- (do-notation rebinds `mut pos` after `unless`, losing the proof).
-      let id1 := data[pos]
-      let id2 := data[pos + 1]
-      let cm := data[pos + 2]
-      let flg := data[pos + 3]
-      unless id1 == 0x1f && id2 == 0x8b do
-        if pos == 0 then throw "Gzip: invalid magic bytes"
-        -- End of concatenated stream
-        return result
-      unless cm == 8 do throw "Gzip: unsupported compression method"
-      -- Skip MTIME (4), XFL (1), OS (1)
-      pos := pos + 10
-      -- FEXTRA
-      if flg &&& 0x04 != 0 then
-        if pos + 2 > data.size then throw "Gzip: truncated FEXTRA length"
-        let xlen := (Binary.readUInt16LE data pos).toNat
-        pos := pos + 2 + xlen
-      -- FNAME (null-terminated)
-      if flg &&& 0x08 != 0 then
-        pos := scanToZero data pos
-        pos := pos + 1 -- skip NUL
-      -- FCOMMENT (null-terminated)
-      if flg &&& 0x10 != 0 then
-        pos := scanToZero data pos
-        pos := pos + 1
-      -- FHCRC (2-byte header CRC)
-      if flg &&& 0x02 != 0 then pos := pos + 2
-      if pos > data.size then throw "Gzip: header extends past end of input"
-      -- Inflate (cap each member to remaining budget so total stays within maxOutputSize)
-      let memberMax := maxOutputSize - result.size
-      -- Exact-size fastloop for the single-member case (tar.gz, the dominant real
-      -- workload). For a stream with exactly one member, the trailing 8 bytes are
-      -- this member's trailer, so `ISIZE = readUInt32LE data (size - 4)` is the
-      -- exact decompressed length. We attempt the verified branch-free `uset`
-      -- fastloop (`inflateRawSized … (exact := true)`) only on the *first* member
-      -- (`firstMember`) — for a later member the trailing ISIZE is not this member's
-      -- size — and only when the hint is bounded by `presizeCap` and the member
-      -- budget (`exact` conjuncts). The `memberMax < UInt32.size` conjunct keeps
-      -- ISIZE (which is the size *mod 2^32*) a genuinely exact hint: with the output
-      -- bounded below 4 GiB, `ISIZE = decompressed.size` outright, no 2^32 residue
-      -- ambiguity, so a matching hint fires the fast path rather than wasting a
-      -- decode that would reject. `inflateRawSized` is proven equal to `inflateRaw`
-      -- for every input in the `USize` addressability regime
-      -- (`Zip.Native.inflateRawSized_agrees`, under `data.size < USize.size` — always
-      -- true for an in-memory `ByteArray` on a 64-bit target, the regime every native
-      -- decode proof here assumes — and `memberMax < USize.size` from the conjunct,
-      -- with `pos ≤ data.size` from the guard above). So a wrong hint — a concatenated
-      -- multi-member stream, trailing padding, or a malicious ISIZE — makes the
-      -- fastloop's exact-size contract reject and fall back to the push `inflateRaw`,
-      -- never changing the decoded bytes or the returned `endPos`. The CRC32 / ISIZE
-      -- trailer checks below stay integrity checks, not soundness backstops.
-      let (decompressed, endPos) ←
-        if firstMember then
-          let isize := (Binary.readUInt32LE data (data.size - 4)).toNat
-          let sizeHint := min isize presizeCap
-          let exact := isize == sizeHint && isize ≤ memberMax
-            && memberMax < UInt32.size && memberMax < USize.size
-          Inflate.inflateRawSized data pos memberMax (sizeHint := sizeHint) (exact := exact)
-        else
-          Inflate.inflateRaw data pos memberMax
-      firstMember := false
-      pos := endPos
-      -- Parse trailer: CRC32 (4 bytes LE) + ISIZE (4 bytes LE)
-      if pos + 8 > data.size then throw "Gzip: truncated trailer"
-      let expectedCrc := Binary.readUInt32LE data pos
-      let expectedSize := Binary.readUInt32LE data (pos + 4)
-      pos := pos + 8
-      -- Verify CRC32
-      let actualCrc := Crc32.Native.crc32 0 decompressed
-      unless actualCrc == expectedCrc do
-        throw s!"Gzip: CRC32 mismatch: expected {expectedCrc}, got {actualCrc}"
-      -- Verify size (mod 2^32)
-      let actualSize := decompressed.size.toUInt32
-      unless actualSize == expectedSize do
-        throw s!"Gzip: size mismatch: expected {expectedSize}, got {actualSize}"
-      result := result ++ decompressed
-      if result.size > maxOutputSize then
-        throw "Gzip: total output exceeds maximum size"
-    else
-      throw "Gzip: truncated header"
-  throw "Gzip: too many concatenated members"
+    Except String ByteArray :=
+  if data.size < 10 then .error "Gzip: input too short for gzip header"
+  else decompressLoop data maxOutputSize maxMembers 0 .empty true
 
 end GzipDecode
 

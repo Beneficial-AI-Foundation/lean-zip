@@ -1,8 +1,11 @@
 import PROOF.ZipProofs.Checksums
+import PROOF.ZipProofs.CompiledCode
+import PROOF.ZipProofs.CompressedOutput
 import PROOF.ZipProofs.Decoding
 import PROOF.ZipProofs.FastDecoders
 import PROOF.ZipProofs.GzipFormat
 import PROOF.ZipProofs.HuffmanCodes
+import PROOF.ZipProofs.OutputBound
 import PROOF.ZipProofs.RoundTrip
 import PROOF.ZipProofs.ZlibFormat
 

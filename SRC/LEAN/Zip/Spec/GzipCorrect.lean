@@ -14,7 +14,8 @@ Pure single-member gzip decoder and roundtrip theorem connecting
 The encoder always sets FLG=0 (no extra fields, no filename, no comment,
 no header CRC), so `decompressSingle` only handles that case — it is
 simpler than the full `GzipDecode.decompress` which supports flags and
-concatenated members.
+concatenated members. The round trip for the full decoder is
+`gzip_decompress_compress` in `ContainerProduction.lean`.
 
 BitReader invariant preservation is in `BitReaderInvariant.lean`.
 endPos bounds and completeness are in `InflateLoopBounds.lean`.

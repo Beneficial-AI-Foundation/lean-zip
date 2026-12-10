@@ -69,3 +69,7 @@ import Zip.Spec.InflateLoopBounds
 import Zip.Spec.InflateRawSuffix
 import Zip.Spec.GzipCorrect
 import Zip.Spec.ZlibCorrect
+import Zip.Spec.InflateOutputBound
+import Zip.Spec.ContainerProduction
+import Zip.Spec.ChecksumStandard
+import Zip.Spec.LZ77NativeEntryCorrect

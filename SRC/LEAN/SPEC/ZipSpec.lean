@@ -1,7 +1,10 @@
 import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.Checksums
+import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.CompiledCode
+import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.CompressedOutput
 import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.Decoding
 import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.FastDecoders
 import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.RoundTrip
+import SPEC.ZipSpec.SPECS_FOR_HUMANS.Stability.OutputBound
 import SPEC.ZipSpec.SECONDARY_SPECS.FastDecoders
 import SPEC.ZipSpec.SECONDARY_SPECS.GzipFormat
 import SPEC.ZipSpec.SECONDARY_SPECS.HuffmanCodes

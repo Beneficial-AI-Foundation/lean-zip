@@ -1,7 +1,6 @@
 import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.RoundTrip
 import Zip.Spec.DeflateRoundtripProduction
-import Zip.Spec.GzipCorrect
-import Zip.Spec.ZlibCorrect
+import Zip.Spec.ContainerProduction
 
 /-!
 # Proofs: Round trip
@@ -14,10 +13,10 @@ entry points the certificate refers to.
 namespace ZipProofs
 
 theorem zlib_roundtrip : ZipSpec.zlib_roundtrip :=
-  @Zip.Native.zlib_decompressSingle_compress
+  @Zip.Native.zlib_decompress_compress
 
 theorem gzip_roundtrip : ZipSpec.gzip_roundtrip :=
-  @Zip.Native.gzip_decompressSingle_compress
+  @Zip.Native.gzip_decompress_compress
 
 theorem deflate_roundtrip : ZipSpec.deflate_roundtrip :=
   @Zip.Native.Deflate.inflate_deflateRaw

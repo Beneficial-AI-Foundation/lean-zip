@@ -1,8 +1,8 @@
 name: Downloads
 
-# Builds the `leanzip` command-line program for Windows, tests it there, and keeps the result as
-# a workflow artifact. On a tag `v*` the same file is attached to a GitHub release.
-# There is no iOS build: Lean has no iOS target (see README, "Downloads").
+# Builds the `leanzip` command-line program for Windows and for macOS (Apple silicon and Intel),
+# tests it on each, and keeps the results as workflow artifacts. On a tag `v*` the same files are
+# attached to a GitHub release.
 
 on:
   push:
@@ -12,6 +12,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: downloads-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -101,20 +105,108 @@ jobs:
           path: SRC/LEAN/leanzip-windows-x86_64.zip
           if-no-files-found: error
 
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest       # Apple silicon
+            arch: arm64
+          - runner: macos-15-intel     # Intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    defaults:
+      run:
+        working-directory: SRC/LEAN
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan
+        working-directory: .
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Lake build
+        uses: actions/cache@v4
+        with:
+          path: SRC/LEAN/.lake
+          key: lake-macos-${{ matrix.arch }}-${{ hashFiles('SRC/LEAN/lean-toolchain', 'SRC/LEAN/lakefile.lean', 'SRC/LEAN/lake-manifest.json', 'SRC/LEAN/Zip/**/*.lean', 'SRC/LEAN/Zip.lean', 'SRC/LEAN/c/**') }}
+
+      - name: Build leanzip (re-checks every proof the library imports)
+        run: lake build leanzip
+
+      - name: Test leanzip on macOS
+        run: |
+          set -euo pipefail
+          exe="$PWD/.lake/build/bin/leanzip"
+          file "$exe"
+          file "$exe" | grep -q "${{ matrix.arch }}"
+          # only system libraries may be needed at run time
+          otool -L "$exe"
+          if otool -L "$exe" | tail -n +2 | grep -v -E '^\s+(/usr/lib/|/System/)'; then
+            echo "leanzip needs a library that is not part of macOS"; exit 1
+          fi
+          work="$RUNNER_TEMP/leanzip-test"; mkdir -p "$work"; cd "$work"
+          # test inputs: empty, one byte, text, 3 MB of random bytes, 3 MB of one byte
+          : > empty.bin
+          printf A > one.bin
+          cp "$GITHUB_WORKSPACE/README.md" text.bin
+          head -c 3000000 /dev/urandom > random.bin
+          head -c 3000000 /dev/zero > zeros.bin
+          for name in empty one text random zeros; do
+            for fmt in gzip zlib raw; do
+              for level in 0 1 6 10; do
+                "$exe" compress --format $fmt --level $level $name.bin c.bin
+                "$exe" decompress c.bin d.bin
+                cmp d.bin $name.bin || { echo "round trip differs: $name $fmt $level"; exit 1; }
+              done
+            done
+          done
+          # both directions against the system gzip
+          "$exe" compress --format gzip random.bin r.gz && gunzip -c r.gz | cmp - random.bin
+          gzip -9 -c text.bin > g.gz && "$exe" decompress g.gz g.bin && cmp g.bin text.bin
+          # both directions against Python's zlib module
+          "$exe" compress --format zlib text.bin t.zz
+          python3 -c "import zlib; assert zlib.decompress(open('t.zz','rb').read())==open('text.bin','rb').read(); open('p.zz','wb').write(zlib.compress(open('zeros.bin','rb').read(),9))"
+          "$exe" decompress p.zz p.bin && cmp p.bin zeros.bin
+          # the size limit is enforced, and a failure is reported with exit code 1
+          if "$exe" decompress --max-size 10 g.gz x.bin; then echo "size limit not enforced"; exit 1; fi
+          echo "leanzip: all macOS checks passed"
+
+      - name: Run the library's test suite on macOS
+        run: lake test
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp .lake/build/bin/leanzip dist/
+          cp ../../LICENSE dist/LICENSE.txt
+          tar -czf leanzip-macos-${{ matrix.arch }}.tar.gz -C dist .
+          shasum -a 256 leanzip-macos-${{ matrix.arch }}.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leanzip-macos-${{ matrix.arch }}
+          path: SRC/LEAN/leanzip-macos-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: windows
+    needs: [windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: leanzip-windows-x86_64
+          pattern: leanzip-*
+          merge-multiple: true
       - name: Attach to the release for this tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "leanzip command-line program for Windows (x86-64)."
-          gh release upload "$GITHUB_REF_NAME" leanzip-windows-x86_64.zip --repo "$GITHUB_REPOSITORY" --clobber
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "leanzip command-line program for Windows (x86-64) and macOS (Apple silicon, Intel)."
+          gh release upload "$GITHUB_REF_NAME" leanzip-windows-x86_64.zip leanzip-macos-arm64.tar.gz leanzip-macos-x86_64.tar.gz --repo "$GITHUB_REPOSITORY" --clobber

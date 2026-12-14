@@ -185,8 +185,14 @@ specification (the CRC-32 proof uses `bv_decide`, see above).
   against Python's `gzip`/`zlib`, the library's own test suite) and keeps
   `leanzip-windows-x86_64.zip` as a workflow artifact; pushing a tag `v*` attaches the same
   file to a GitHub release. The program is one self-contained `.exe`.
-- **Linux, macOS:** `cd SRC/LEAN && lake build leanzip` (the binary is
-  `.lake/build/bin/leanzip`). macOS is not tested in CI.
+- **macOS (laptop and desktop Macs; Apple silicon and Intel):** the same workflow builds
+  `leanzip` on macOS for each processor, tests it there (round trips in every format, both
+  directions against the system `gzip` and Python's `zlib`, the library's own test suite, and
+  that it needs only libraries that ship with macOS) and keeps `leanzip-macos-arm64.tar.gz` and
+  `leanzip-macos-x86_64.tar.gz`. It is a Terminal program, not an app with a window, and it is
+  not signed with an Apple developer identity: after a download through a browser, run
+  `xattr -d com.apple.quarantine leanzip` once before first use.
+- **Linux:** `cd SRC/LEAN && lake build leanzip` (the binary is `.lake/build/bin/leanzip`).
 - **iOS:** there is no iOS version. Lean has no iOS target and publishes no WebAssembly
   runtime for this toolchain, and an installable iOS app needs Apple's SDK, a macOS build
   machine and a signing identity.
@@ -273,7 +279,7 @@ conformance/fuzz-inflate.sh # budgeted randomized fuzz run (default 30s)
   gzip member that do not start another member.
 - The DEFLATE decoder accepts some streams zlib rejects (incomplete Huffman codes; 287–288
   literal/length codes); see the Correctness README.
-- Only tested on Linux x86-64 in CI.
+- CI runs on Linux x86-64; the Downloads workflow also builds and tests on Windows and macOS.
 - Decompression trails the C-grade decoders (~1.45× behind miniz_oxide); it
   leads the language-native ones.
 

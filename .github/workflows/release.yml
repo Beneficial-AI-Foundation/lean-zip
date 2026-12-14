@@ -1,0 +1,120 @@
+name: Downloads
+
+# Builds the `leanzip` command-line program for Windows, tests it there, and keeps the result as
+# a workflow artifact. On a tag `v*` the same file is attached to a GitHub release.
+# There is no iOS build: Lean has no iOS target (see README, "Downloads").
+
+on:
+  push:
+    branches: [master, veriapps/standard-layout]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: SRC/LEAN
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - name: Install elan
+        working-directory: .
+        run: |
+          Invoke-WebRequest -Uri https://raw.githubusercontent.com/leanprover/elan/master/elan-init.ps1 -OutFile elan-init.ps1
+          .\elan-init.ps1 -NoPrompt 1 -DefaultToolchain none
+          Add-Content $env:GITHUB_PATH "$env:USERPROFILE\.elan\bin"
+
+      - name: Cache Lake build
+        uses: actions/cache@v4
+        with:
+          path: SRC/LEAN/.lake
+          key: lake-windows-${{ hashFiles('SRC/LEAN/lean-toolchain', 'SRC/LEAN/lakefile.lean', 'SRC/LEAN/lake-manifest.json', 'SRC/LEAN/Zip/**/*.lean', 'SRC/LEAN/Zip.lean', 'SRC/LEAN/c/**') }}
+
+      - name: Build leanzip (re-checks every proof the library imports)
+        run: lake build leanzip
+
+      - name: Test leanzip on Windows
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Resolve-Path .lake\build\bin\leanzip.exe
+          $work = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\leanzip-test"
+          # test inputs: empty, one byte, text, 3 MB of random bytes, 3 MB of one byte
+          $in = @{}
+          $in.empty = "$work\empty.bin"; [IO.File]::WriteAllBytes($in.empty, [byte[]]@())
+          $in.one = "$work\one.bin"; [IO.File]::WriteAllBytes($in.one, [byte[]]@(65))
+          $in.text = "$work\text.bin"; Copy-Item ..\..\README.md $in.text
+          $rnd = New-Object byte[] 3000000; (New-Object Random 7).NextBytes($rnd)
+          $in.random = "$work\random.bin"; [IO.File]::WriteAllBytes($in.random, $rnd)
+          $in.zeros = "$work\zeros.bin"; [IO.File]::WriteAllBytes($in.zeros, (New-Object byte[] 3000000))
+          foreach ($name in $in.Keys) {
+            foreach ($fmt in 'gzip','zlib','raw') {
+              foreach ($level in 0,1,6,10) {
+                & $exe compress --format $fmt --level $level $in[$name] "$work\c.bin"
+                if ($LASTEXITCODE -ne 0) { throw "compress failed: $name $fmt $level" }
+                & $exe decompress "$work\c.bin" "$work\d.bin"
+                if ($LASTEXITCODE -ne 0) { throw "decompress failed: $name $fmt $level" }
+                if ((Get-FileHash $in[$name]).Hash -ne (Get-FileHash "$work\d.bin").Hash) {
+                  throw "round trip differs: $name $fmt $level"
+                }
+              }
+            }
+          }
+          # both directions against Python's zlib/gzip modules
+          & $exe compress --format gzip $in.text "$work\t.gz"
+          & $exe compress --format zlib $in.random "$work\r.zz"
+          python -c "import gzip,zlib,sys; w=sys.argv[1]; assert gzip.open(w+'/t.gz').read()==open(w+'/text.bin','rb').read(); assert zlib.decompress(open(w+'/r.zz','rb').read())==open(w+'/random.bin','rb').read(); open(w+'/p.gz','wb').write(gzip.compress(open(w+'/text.bin','rb').read())); open(w+'/p.zz','wb').write(zlib.compress(open(w+'/zeros.bin','rb').read(),9))" "$work"
+          if ($LASTEXITCODE -ne 0) { throw "Python could not read leanzip's output" }
+          & $exe decompress "$work\p.gz" "$work\p1.bin"
+          if ((Get-FileHash $in.text).Hash -ne (Get-FileHash "$work\p1.bin").Hash) { throw "gzip from Python differs" }
+          & $exe decompress "$work\p.zz" "$work\p2.bin"
+          if ((Get-FileHash $in.zeros).Hash -ne (Get-FileHash "$work\p2.bin").Hash) { throw "zlib from Python differs" }
+          # the size limit is enforced, and a failure is reported with exit code 1
+          & $exe decompress --max-size 10 "$work\p.gz" "$work\x.bin"
+          if ($LASTEXITCODE -ne 1) { throw "size limit not enforced" }
+          Write-Host "leanzip: all Windows checks passed"
+
+      - name: Run the library's test suite on Windows
+        run: lake test
+
+      - name: Package
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item .lake\build\bin\leanzip.exe dist\
+          Copy-Item ..\..\LICENSE dist\LICENSE.txt
+          Compress-Archive -Path dist\* -DestinationPath leanzip-windows-x86_64.zip -Force
+          (Get-FileHash leanzip-windows-x86_64.zip -Algorithm SHA256).Hash
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leanzip-windows-x86_64
+          path: SRC/LEAN/leanzip-windows-x86_64.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: leanzip-windows-x86_64
+      - name: Attach to the release for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "leanzip command-line program for Windows (x86-64)."
+          gh release upload "$GITHUB_REF_NAME" leanzip-windows-x86_64.zip --repo "$GITHUB_REPOSITORY" --clobber

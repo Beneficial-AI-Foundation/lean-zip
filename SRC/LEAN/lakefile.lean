@@ -173,7 +173,7 @@ lean_exe test where
   root := `ZipTest
 
 /-- `leanzip`: a small command-line program (compress / decompress a file) around the verified
-    codec. Not a default target: `lake build leanzip`. The Windows and macOS downloads are built from it by
-    `.github/workflows/release.yml`. -/
+    codec. Not a default target: `lake build leanzip`. Release builds (Linux, macOS, Windows) do not
+    use Lake: see `veriapps-build.toml` and `SRC/BUILD/`. -/
 lean_exe leanzip where
   root := `LeanZipCli

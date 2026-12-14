@@ -16,6 +16,10 @@ only `conformance/` needs zlib + pkg-config (NixOS: `nix-shell`).
 Lake caches `run_io` config (link flags) in `.lake/`; after environment
 changes use `lake -R build` or `rm -rf .lake conformance/.lake`.
 
+Release builds of the `leanzip` program (Linux, macOS, Windows) are described in
+`veriapps-build.toml` and `SRC/BUILD/`; `verification.json` is the committed proof record
+(regenerate with `python3 SRC/BUILD/check_proofs.py` when Lean files change).
+
 **Quality metric**: sorry count — `grep -rc sorry SRC/LEAN/Zip/ || true` (must be 0 on master).
 
 ## Layout

@@ -8,3 +8,17 @@
 # builds everything on it and still reports a pass. Ignore rather than delete,
 # because deleting it does not stop the next `lake update` re-creating it.
 /SRC/LEAN/conformance/lean-toolchain
+
+# Release builds (SRC/BUILD): build products, never the recipe. RELEASES/ is not ignored.
+/dist/
+/tmp/
+/output/
+/.leanzip-build/
+*.olean
+*.ilean
+*.o
+*.log
+__pycache__/
+.DS_Store
+.env*
+!.env.example

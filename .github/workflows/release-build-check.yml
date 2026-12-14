@@ -1,0 +1,132 @@
+name: Release build check
+
+# Runs the release build of veriapps-build.toml on GitHub's own Linux, macOS and Windows
+# machines, twice each, and fails unless both runs give the same bytes. It is a test of the
+# recipe (SRC/BUILD); it publishes nothing. The released downloads are built by VeriLib from
+# a tag (verilib-release.yml), not here.
+#
+# The recipe names its inputs by file name and sha256 only. This workflow is the one place
+# that says where to fetch them for a test run; every release script checks each hash.
+
+on:
+  push:
+    branches: [master, veriapps/standard-layout]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ZIPCOMMON_FILE: lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz
+  ZIPCOMMON_URL: https://github.com/kim-em/lean-zip-common/archive/a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Lean toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install "$(cat SRC/LEAN/lean-toolchain)"
+      - name: Fetch the pinned sources
+        run: |
+          mkdir -p "$RUNNER_TEMP/deps/zipCommon"
+          curl -sSfL -o "$RUNNER_TEMP/deps/zipCommon/$ZIPCOMMON_FILE" "$ZIPCOMMON_URL"
+          echo "656b54bb0ff186e98ec1e33c550744ed56508b7c5213b5177bc1fcbc42ae90c6  $RUNNER_TEMP/deps/zipCommon/$ZIPCOMMON_FILE" | sha256sum -c
+      - name: Build twice (the [build] steps of veriapps-build.toml)
+        run: |
+          set -euo pipefail
+          name=$(sed -e 's/.*:v//' SRC/LEAN/lean-toolchain)
+          toolchain="$HOME/.elan/toolchains/leanprover--lean4---v$name"
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) TZ=UTC LC_ALL=C.UTF-8
+          for run in 1 2; do
+            rm -rf "$RUNNER_TEMP/zipCommon" && mkdir -p "$RUNNER_TEMP/zipCommon"
+            tar -xzf "$RUNNER_TEMP/deps/zipCommon/$ZIPCOMMON_FILE" -C "$RUNNER_TEMP/zipCommon" --strip-components=1
+            export LEANZIP_LEAN="$toolchain/bin/lean" LEANZIP_ZIPCOMMON="$RUNNER_TEMP/zipCommon"
+            cp verification.json "$RUNNER_TEMP/recorded.json"
+            python3 SRC/BUILD/check_proofs.py
+            cmp "$RUNNER_TEMP/recorded.json" verification.json
+            python3 SRC/BUILD/build.py --toolchain "$toolchain" --out "$RUNNER_TEMP/out$run/leanzip-linux-x86_64.tar.gz"
+          done
+          sha256sum "$RUNNER_TEMP"/out?/leanzip-linux-x86_64.tar.gz
+          cmp "$RUNNER_TEMP/out1/leanzip-linux-x86_64.tar.gz" "$RUNNER_TEMP/out2/leanzip-linux-x86_64.tar.gz"
+          cp "$RUNNER_TEMP/out1/leanzip-linux-x86_64.tar.gz" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leanzip-linux-x86_64
+          path: leanzip-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  macos-arm64:
+    runs-on: macos-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Lean toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install "$(cat SRC/LEAN/lean-toolchain)"
+      - name: Fetch the pinned sources
+        run: |
+          mkdir -p "$RUNNER_TEMP/deps"
+          cd "$RUNNER_TEMP/deps"
+          curl -sSfL -o "$ZIPCOMMON_FILE" "$ZIPCOMMON_URL"
+          curl -sSfL -O https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+          curl -sSfL -O https://dist.libuv.org/dist/v1.53.0/libuv-v1.53.0-dist.tar.gz
+      - name: Build twice (release_macos.sh)
+        run: |
+          set -euo pipefail
+          bash SRC/BUILD/release_macos.sh "$RUNNER_TEMP/deps" "$RUNNER_TEMP/out1"
+          bash SRC/BUILD/release_macos.sh "$RUNNER_TEMP/deps" "$RUNNER_TEMP/out2"
+          shasum -a 256 "$RUNNER_TEMP"/out?/leanzip-macos-arm64.zip
+          cmp "$RUNNER_TEMP/out1/leanzip-macos-arm64.zip" "$RUNNER_TEMP/out2/leanzip-macos-arm64.zip"
+          cp "$RUNNER_TEMP/out1/leanzip-macos-arm64.zip" .
+          sw_vers; /usr/bin/clang --version | head -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leanzip-macos-arm64
+          path: leanzip-macos-arm64.zip
+          if-no-files-found: error
+
+  windows-x86_64:
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Fetch the pinned inputs
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $version = (Get-Content SRC\LEAN\lean-toolchain).Trim() -replace '.*:v', ''
+          New-Item -ItemType Directory -Force C:\deps | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/leanprover/lean4/releases/download/v$version/lean-$version-windows.zip" -OutFile "C:\deps\lean-$version-windows.zip"
+          Invoke-WebRequest -Uri https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip -OutFile C:\deps\python-3.12.10-embed-amd64.zip
+          Invoke-WebRequest -Uri $env:ZIPCOMMON_URL -OutFile "C:\deps\$env:ZIPCOMMON_FILE"
+      - name: Build twice (release_windows.ps1, Windows PowerShell 5.1)
+        shell: pwsh
+        run: |
+          $env:SOURCE_DATE_EPOCH = (git log -1 --format=%ct).Trim()
+          foreach ($run in 1, 2) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File SRC\BUILD\release_windows.ps1 -Deps C:\deps -Out "C:\out$run" -Work C:\lzb
+            if ($LASTEXITCODE -ne 0) { throw "release_windows.ps1 failed (run $run)" }
+          }
+          $a = (Get-FileHash C:\out1\leanzip-windows-x86_64.zip).Hash
+          $b = (Get-FileHash C:\out2\leanzip-windows-x86_64.zip).Hash
+          Write-Host "run 1: $a"; Write-Host "run 2: $b"
+          if ($a -ne $b) { throw 'The two builds differ.' }
+          Copy-Item C:\out1\leanzip-windows-x86_64.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leanzip-windows-x86_64
+          path: leanzip-windows-x86_64.zip
+          if-no-files-found: error

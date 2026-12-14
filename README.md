@@ -23,9 +23,11 @@ condition), and on more than 1,100 theorems across ~32k lines of proof in
 change.
 
 What the proof trusts: the Lean kernel, and also Lean's compiler and its `bv_decide` checker
-(86 bit-vector lemmas are proved by `bv_decide`, which records each as an axiom instead of a
-kernel-checked proof), and the twelve C primitives, which are assumed to behave like their Lean
-reference bodies. The details are in
+(86 bit-vector lemmas are proved by `bv_decide`, which records its results as axioms instead
+of kernel-checked proofs; the project accepts these as trusted, each spec's description says
+how many its proof relies on, and [`verification.json`](verification.json) lists all 158), and
+the twelve C primitives, which are assumed to behave like their Lean reference bodies. The
+details are in
 [the Correctness README](SRC/LEAN/SPEC/ZipSpec/SPECS_FOR_HUMANS/Correctness/README.md).
 
 Astonishingly, both the implementation, and the verification, are written
@@ -180,22 +182,43 @@ specification (the CRC-32 proof uses `bv_decide`, see above).
     leanzip compress   [--format gzip|zlib|raw] [--level 0..10] <input> <output>
     leanzip decompress [--max-size BYTES] <input> <output>
 
-- **Windows (x86-64):** the [Downloads workflow](.github/workflows/release.yml) builds
-  `leanzip.exe` on Windows, tests it there (round trips in every format, both directions
-  against Python's `gzip`/`zlib`, the library's own test suite) and keeps
-  `leanzip-windows-x86_64.zip` as a workflow artifact; pushing a tag `v*` attaches the same
-  file to a GitHub release. The program is one self-contained `.exe`.
-- **macOS (laptop and desktop Macs; Apple silicon and Intel):** the same workflow builds
-  `leanzip` on macOS for each processor, tests it there (round trips in every format, both
-  directions against the system `gzip` and Python's `zlib`, the library's own test suite, and
-  that it needs only libraries that ship with macOS) and keeps `leanzip-macos-arm64.tar.gz` and
-  `leanzip-macos-x86_64.tar.gz`. It is a Terminal program, not an app with a window, and it is
-  not signed with an Apple developer identity: after a download through a browser, run
-  `xattr -d com.apple.quarantine leanzip` once before first use.
-- **Linux:** `cd SRC/LEAN && lake build leanzip` (the binary is `.lake/build/bin/leanzip`).
-- **iOS:** there is no iOS version. Lean has no iOS target and publishes no WebAssembly
-  runtime for this toolchain, and an installable iOS app needs Apple's SDK, a macOS build
-  machine and a signing identity.
+    leanzip --self-test
+
+It is a terminal program with no window. The released downloads are built by VeriLib from a
+tagged commit, using the recipe in [`veriapps-build.toml`](veriapps-build.toml), and listed on
+VeriApps; they are not stored in this repository and there are no GitHub Releases.
+
+| Platform | Release script | Output |
+|---|---|---|
+| Windows x86-64 | [`SRC/BUILD/release_windows.ps1`](SRC/BUILD/release_windows.ps1) | `leanzip-windows-x86_64.zip` |
+| macOS 14+, Apple silicon | [`SRC/BUILD/release_macos.sh`](SRC/BUILD/release_macos.sh) | `leanzip-macos-arm64.zip` |
+| Linux x86-64 | the `[build]` steps of `veriapps-build.toml` | `leanzip-linux-x86_64.tar.gz` |
+
+Each build runs offline from pinned inputs (file name and SHA-256), checks every proof with
+the pinned `lean` ([`check_proofs.py`](SRC/BUILD/check_proofs.py)) and requires the result to
+equal the committed [`verification.json`](verification.json), builds `leanzip`
+([`build.py`](SRC/BUILD/build.py)), runs its self-test, and packs an archive that is byte for
+byte the same on every run. The
+[Release build check](.github/workflows/release-build-check.yml) workflow runs all three
+builds twice on GitHub's machines and compares the results; it publishes nothing.
+
+By hand, from the repository root (inputs in a folder `deps`, see the recipe for the files):
+
+```bash
+bash SRC/BUILD/release_macos.sh deps out                       # macOS
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File SRC\BUILD\release_windows.ps1 -Deps C:\deps -Out C:\out
+```
+
+or, with Lake and without the release machinery, `cd SRC/LEAN && lake build leanzip` (the
+binary is `.lake/build/bin/leanzip`).
+
+Limits: the programs are signed ad hoc on macOS and unsigned on Windows until VeriLib signs
+the release; they are not notarized by Apple, so the first launch shows a system warning
+(`xattr -d com.apple.quarantine leanzip` on macOS). macOS is Apple silicon only, Windows
+x86-64 only. There is no iOS version: Lean has no iOS target.
 
 The proofs are about the library functions `leanzip` calls (`compressAuto`, `decompressAuto`);
 the argument parsing and file handling in `leanzip` itself are not verified.
@@ -279,7 +302,8 @@ conformance/fuzz-inflate.sh # budgeted randomized fuzz run (default 30s)
   gzip member that do not start another member.
 - The DEFLATE decoder accepts some streams zlib rejects (incomplete Huffman codes; 287–288
   literal/length codes); see the Correctness README.
-- CI runs on Linux x86-64; the Downloads workflow also builds and tests on Windows and macOS.
+- CI runs on Linux x86-64; the Release build check workflow also builds and tests `leanzip` on
+  Windows and macOS (Apple silicon).
 - Decompression trails the C-grade decoders (~1.45× behind miniz_oxide); it
   leads the language-native ones.
 

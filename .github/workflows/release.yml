@@ -45,6 +45,22 @@ jobs:
           path: SRC/LEAN/.lake
           key: lake-windows-${{ hashFiles('SRC/LEAN/lean-toolchain', 'SRC/LEAN/lakefile.lean', 'SRC/LEAN/lake-manifest.json', 'SRC/LEAN/Zip/**/*.lean', 'SRC/LEAN/Zip.lean', 'SRC/LEAN/c/**') }}
 
+      # The dependency lean-zip-common has one C file, and it calls POSIX symlink(), which does
+      # not exist on Windows, so it does not compile there. leanzip never creates symlinks; on
+      # Windows that one helper is replaced by a stub that reports "not supported".
+      - name: Fetch the Lake dependencies
+        run: lake env cmd /c "exit 0"
+
+      - name: Make lean-zip-common's C file compile on Windows
+        run: |
+          $f = ".lake\packages\zipCommon\c\io_ffi.c"
+          $src = Get-Content $f -Raw
+          if ($src -notmatch 'leanzip-windows-shim') {
+            $shim = "/* leanzip-windows-shim: Windows has no symlink() */`n#ifdef _WIN32`n#include <errno.h>`nstatic int symlink(const char *t, const char *l) { (void)t; (void)l; errno = ENOSYS; return -1; }`n#endif`n"
+            Set-Content -Path $f -Value ($shim + $src) -NoNewline
+          }
+          Get-Content $f -TotalCount 6
+
       - name: Build leanzip (re-checks every proof the library imports)
         run: lake build leanzip
 

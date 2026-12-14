@@ -3,23 +3,30 @@
 **A formally verified DEFLATE implementation in Lean 4.**
 
 [`lean-zip`](https://github.com/kim-em/lean-zip)
-contains a pure-[Lean](https://lean-lang.org/) DEFLATE encoder and decoder, and
-Lean's kernel checks that they are inverse to each other.
-We've proved that compression can't corrupt your data, for every possible input,
-and this proof is certified by the Lean kernel:
+contains a DEFLATE encoder and decoder written in [Lean](https://lean-lang.org/) (plus twelve
+small C primitives, see [`c/`](SRC/LEAN/c)), with a machine-checked proof that they are inverse
+to each other. We've proved that compression can't corrupt your data, for every possible input:
 
 ```lean
-/-- Decompressing the output of `compress` returns the original data,
-    for every input and every compression level. -/
+/-- Decompressing the output of `compress` returns the original data, for every input and
+    every compression level, whenever the size limit `maxOutputSize` is at least the size of
+    the data (the default limit is 1 GiB; larger data needs a larger limit). -/
 theorem zlib_decompress_compress (data : ByteArray) (level : UInt8)
     (maxOutputSize : Nat) (hsize : data.size ≤ maxOutputSize) :
     ZlibDecode.decompress (ZlibEncode.compress data level) maxOutputSize = .ok data
 ```
 
 This theorem rests on lower level theorems about the DEFLATE algorithm,
-`inflate (deflateRaw data level) = .ok data`, and on more than 1,100 theorems
-across ~32k lines of proof in [`Zip/Spec/`](SRC/LEAN/Zip/Spec). There are no `sorry`s,
-and CI re-checks the proofs on every change.
+`inflate (deflateRaw data level) maxOutputSize = .ok data` (under the same size-limit
+condition), and on more than 1,100 theorems across ~32k lines of proof in
+[`Zip/Spec/`](SRC/LEAN/Zip/Spec). There are no `sorry`s, and CI re-checks the proofs on every
+change.
+
+What the proof trusts: the Lean kernel, and also Lean's compiler and its `bv_decide` checker
+(86 bit-vector lemmas are proved by `bv_decide`, which records each as an axiom instead of a
+kernel-checked proof), and the twelve C primitives, which are assumed to behave like their Lean
+reference bodies. The details are in
+[the Correctness README](SRC/LEAN/SPEC/ZipSpec/SPECS_FOR_HUMANS/Correctness/README.md).
 
 Astonishingly, both the implementation, and the verification, are written
 entirely by loosely supervised AIs: coding agents claimed issues, worked in
@@ -85,7 +92,10 @@ is a *multiplicative* speed factor. Comparing at matched compression ratios
   and 1.5–2× faster — and lean-zip *decompresses* more than 2× faster than
   fflate too;
 - **dominates the zlib C reference implementation**: equal-or-better ratio at
-  higher throughput at every level;
+  higher throughput at every level (on the benchmark machine; an independent run on a Linux
+  VM did not reproduce this — there zlib was as fast or faster at levels 1–8, for example
+  about 42 against 22 MB/s at level 6, and decompressed about 6× faster — so treat every
+  figure in this list as specific to that machine and build);
 - **beats the pure-OCaml [`decompress`](https://github.com/mirage/decompress)
   library** by 3–9× at any ratio it can reach, and reaches ratios OCaml's
   encoder can't;
@@ -132,7 +142,8 @@ require «lean-zip» from git "https://github.com/Beneficial-AI-Foundation/lean-
 
 (`lakefile.toml`: `[[require]]` with `git = "…"`, `rev = "<commit>"` and `subDir = "SRC/LEAN"`.)
 
-The codec is pure Lean: no system libraries required.
+The codec needs no system libraries: it is Lean code plus twelve small C primitives that are
+compiled with it.
 
 ```lean
 import Zip
@@ -141,25 +152,47 @@ import Zip
 let compressed := Zip.Native.ZlibEncode.compress data (level := 6)
 let original ← IO.ofExcept (Zip.Native.ZlibDecode.decompress compressed)
 
--- Gzip format (RFC 1952, compatible with gzip/gunzip)
+-- Gzip format (RFC 1952; tested against zlib in both directions)
 let gzipped := Zip.Native.GzipEncode.compress data (level := 6)
 let original ← IO.ofExcept (Zip.Native.GzipDecode.decompress gzipped)
 
 -- Raw DEFLATE (RFC 1951, no header/trailer)
-let deflated := Zip.Native.deflateRaw data (level := 6)
+let deflated := Zip.Native.Deflate.deflateRaw data (level := 6)
 let original ← IO.ofExcept (Zip.Native.InflateBuf.inflate deflated)
 ```
 
 Level 0 emits stored (uncompressed) blocks; levels 1 (fastest) through 10
-(an exact dynamic-programming optimal parse) compress, with levels above 10
-behaving as 10. Every decoder takes a `maxOutputSize` bound (default 1 GiB)
+(a dynamic-programming parse that minimises an estimated cost; it is not proved to give the
+smallest output) compress, with levels above 10 behaving as 10. Every decoder takes a `maxOutputSize` bound (default 1 GiB)
 as a zip-bomb guard; unlike typical C APIs there is no unlimited mode — `0`
 means zero bytes.
 
 CRC-32 and Adler-32 have verified implementations too
 ([`Zip.Native.Crc32`](SRC/LEAN/Zip/Native/Crc32.lean),
 [`Zip.Native.Adler32`](SRC/LEAN/Zip/Native/Adler32.lean)), each proved equal to its
-specification.
+specification (the CRC-32 proof uses `bv_decide`, see above).
+
+## Downloads
+
+`leanzip` is a small command-line program around the library
+([`LeanZipCli.lean`](SRC/LEAN/LeanZipCli.lean)):
+
+    leanzip compress   [--format gzip|zlib|raw] [--level 0..10] <input> <output>
+    leanzip decompress [--max-size BYTES] <input> <output>
+
+- **Windows (x86-64):** the [Downloads workflow](.github/workflows/release.yml) builds
+  `leanzip.exe` on Windows, tests it there (round trips in every format, both directions
+  against Python's `gzip`/`zlib`, the library's own test suite) and keeps
+  `leanzip-windows-x86_64.zip` as a workflow artifact; pushing a tag `v*` attaches the same
+  file to a GitHub release. The program is one self-contained `.exe`.
+- **Linux, macOS:** `cd SRC/LEAN && lake build leanzip` (the binary is
+  `.lake/build/bin/leanzip`). macOS is not tested in CI.
+- **iOS:** there is no iOS version. Lean has no iOS target and publishes no WebAssembly
+  runtime for this toolchain, and an installable iOS app needs Apple's SDK, a macOS build
+  machine and a signing identity.
+
+The proofs are about the library functions `leanzip` calls (`compressAuto`, `decompressAuto`);
+the argument parsing and file handling in `leanzip` itself are not verified.
 
 Sibling libraries:
 
@@ -176,7 +209,7 @@ The Lake project is in [`SRC/LEAN`](SRC/LEAN) (the VeriApps layout, see
 [`AGENTS.md`](AGENTS.md)); module names are unchanged (`import Zip`, `Zip.Native.*`,
 `Zip.Spec.*`).
 
-- [`Zip/Native/`](SRC/LEAN/Zip/Native): the pure-Lean implementation
+- [`Zip/Native/`](SRC/LEAN/Zip/Native): the implementation (Lean, with the C primitives in `c/` swapped in at run time)
 - [`Zip/Spec/`](SRC/LEAN/Zip/Spec): formal specifications and the correctness proofs
 - [`SPEC/`](SRC/LEAN/SPEC) and [`PROOF/`](SRC/LEAN/PROOF): the library's headline guarantees as
   named specs (`ZipSpec.<name>`) with one proof each (`ZipProofs.<name>`), listed in plain
@@ -185,8 +218,8 @@ The Lake project is in [`SRC/LEAN`](SRC/LEAN) (the VeriApps layout, see
 - [`conformance/`](SRC/LEAN/conformance): a dev-only sub-package testing the native
   codec against system zlib (via lean-zlib) — translation validation plus RFC
   interop in both directions, and a deterministic fuzz harness
-- [`c/`](SRC/LEAN/c): four small stopgap primitives (word-sized reads, in-place
-  copies) that Lean core doesn't expose yet. Each has a pure-Lean reference
+- [`c/`](SRC/LEAN/c): twelve small stopgap primitives in four C files (word-sized reads, in-place
+  copies, the decoder's inner copy loop) that Lean core doesn't expose yet. Each has a pure-Lean reference
   body; the proofs are about the reference bodies, and the C is trusted to
   match them (cross-checked at runtime by the conformance sweeps). Together
   with the Lean runtime these are the codec's entire trusted computing base —
@@ -235,6 +268,12 @@ conformance/fuzz-inflate.sh # budgeted randomized fuzz run (default 30s)
   part of the API: optimization work freely changes the emitted bitstream,
   and only the round-trip and interop guarantees are stable.
 - Memory consumption during compression is higher than miniz_oxide's.
+- A gzip file may have any number of members, but all of them together must fit under
+  `maxOutputSize`; the unpackers ignore bytes after the end of a zlib stream and bytes after a
+  gzip member that do not start another member.
+- The DEFLATE decoder accepts some streams zlib rejects (incomplete Huffman codes; 287–288
+  literal/length codes); see the Correctness README.
+- Only tested on Linux x86-64 in CI.
 - Decompression trails the C-grade decoders (~1.45× behind miniz_oxide); it
   leads the language-native ones.
 

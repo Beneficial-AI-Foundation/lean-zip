@@ -18,7 +18,7 @@ zlib's. It also carries the deterministic inflate fuzz harness
 (`fuzz_inflate`).
 
 Building this package needs system zlib + pkg-config (or
-`ZLIB_CFLAGS`/`ZLIB_LDFLAGS`). Run it from the repo root with
+`ZLIB_CFLAGS`/`ZLIB_LDFLAGS`). Run it from the Lake project folder (SRC/LEAN) with
 `lake -d conformance build && lake -d conformance test`.
 
 This directory deliberately has no `lean-toolchain`. It requires the parent

@@ -1,35 +1,16 @@
-"Folder","Topic","Specification description","Lean name"
-"Round trip","","",""
-"","Zlib (RFC 1950)","",""
-"","","For any data and any compression level, decompressing the zlib output of ZlibEncode.compress gives back exactly the original data, provided the decoder's output limit is at least the size of the data. The decoder in this theorem is a single-stream zlib decoder defined next to the proof (ZlibDecode.decompressSingle, no preset dictionary); it checks the header and the Adler-32 trailer and decodes with the verified reference DEFLATE decoder.","Zip.Native.zlib_decompressSingle_compress"
-"","Gzip (RFC 1952)","",""
-"","","For any data and any compression level, decompressing the gzip output of GzipEncode.compress gives back exactly the original data, provided the decoder's output limit is at least the size of the data. The decoder in this theorem is a single-member gzip decoder defined next to the proof (GzipDecode.decompressSingle, no optional header fields); it checks the CRC-32 and the stored size and decodes with the verified reference DEFLATE decoder.","Zip.Native.gzip_decompressSingle_compress"
-"","Raw DEFLATE (RFC 1951)","",""
-"","","For any data and any compression level, the library's DEFLATE decoder (Inflate.inflate) turns the output of deflateRaw back into exactly the original data, provided its output limit is at least the size of the data.","Zip.Native.Deflate.inflate_deflateRaw"
-"Decompression","","",""
-"","Agreement with the DEFLATE specification","",""
-"","","Whenever the library's DEFLATE decoder succeeds, a separate formal DEFLATE specification decodes the same input to the same output. This holds without any conditions.","Zip.Native.Inflate.decodesTo_of_inflate_eq_ok"
-"","","The library's DEFLATE decoder succeeds with a given output exactly when the formal DEFLATE specification decodes the input to that output, provided the output fits under the decoder's size limit. Like ordinary raw DEFLATE decoders, both allow unused data after the final block.","Zip.Native.Inflate.inflate_ok_iff_decodesTo"
-"","","Every input that is exactly one valid DEFLATE stream (apart from unused padding bits in its last byte) is decoded successfully to the output the specification gives, provided that output fits under the size limit.","Zip.Native.Inflate.inflate_of_isValidStreamFor"
-"","Faster decoders give the same results","",""
-"","","The production DEFLATE decoder (Inflate.inflate) succeeds on exactly the same inputs as the verified reference decoder, with the same output.","Zip.Native.Inflate.inflate_ok_iff_reference"
-"","","The buffer-based decoder InflateBuf.inflate returns exactly the same result as the verified reference decoder for every input, size limit and size hint, including the same errors.","Zip.Native.InflateBuf.inflate_eq"
-"File formats","","",""
-"","Zlib header and trailer","",""
-"","","The two header bytes of zlib output pass the zlib header check: the first byte times 256 plus the second is a multiple of 31.","Zip.Native.ZlibEncode.compress_header_check"
-"","","The four bytes after the compressed data in zlib output are the Adler-32 checksum of the original data, most significant byte first.","Zip.Native.ZlibEncode.compress_adler32"
-"","Gzip header and trailer","",""
-"","","Gzip output starts with the bytes 1F 8B 08 00: the gzip signature, DEFLATE as the compression method, and no optional header fields.","Zip.Native.GzipEncode.compress_header_bytes"
-"","","The first four trailer bytes of gzip output are the CRC-32 of the original data, least significant byte first.","Zip.Native.GzipEncode.compress_crc32"
-"","","The last four trailer bytes of gzip output are the length of the original data in bytes (modulo 2^32), least significant byte first.","Zip.Native.GzipEncode.compress_isize"
-"Checksums","","",""
-"","CRC-32","",""
-"","","The library's table-driven CRC-32 computes the same value as the bit-by-bit CRC-32 definition, for every starting value and every input.","Crc32.Native.updateBytes_eq_updateList"
-"","","Computing a CRC-32 in two pieces (the first part, then continuing from its result over the second part) gives the same checksum as computing it over all the data at once.","Crc32.Native.crc32_append"
-"","Adler-32","",""
-"","","The library's Adler-32 processes the data exactly as the Adler-32 definition does, for every starting state and every input.","Adler32.Native.updateBytes_eq_updateList"
-"","","Computing an Adler-32 in two pieces (the first part, then continuing from its result over the second part) gives the same checksum as computing it over all the data at once.","Adler32.Native.adler32_append"
-"","","Combining the Adler-32 checksums of two adjacent blocks with adler32_combine (zlib's formula) gives the Adler-32 of the two blocks joined together.","Adler32.Native.adler32_combine_eq_concat"
-"Huffman codes","","",""
-"","Unambiguous decoding","",""
-"","","For valid code lengths (none longer than the maximum, and lengths that fit the Kraft inequality), the canonical Huffman code never gives one symbol a code that is the beginning of another symbol's code, so a bit stream decodes in only one way.","Huffman.Spec.canonical_prefix_free"
+Folder,Topic,Specification description,Lean name
+Security,,,
+Privacy,,,
+Stability,,,
+Correctness,,,
+,Round trip,,
+,,"For any data and any compression level, unpacking the zlib file that the library's zlib compressor (ZlibEncode.compress) makes gives back exactly the original data, provided the unpacker's size limit is at least the size of the data. The unpacker in this statement is the simple one written for the proof (ZlibDecode.decompressSingle: one stream, no preset dictionary); it checks the header and the Adler-32 checksum and decodes with the verified reference DEFLATE decoder.",zlib_roundtrip
+,,"For any data and any compression level, unpacking the gzip file that the library's gzip compressor (GzipEncode.compress) makes gives back exactly the original data, provided the unpacker's size limit is at least the size of the data. The unpacker in this statement is the simple one written for the proof (GzipDecode.decompressSingle: one member, no optional header fields); it checks the CRC-32 checksum and the stored size and decodes with the verified reference DEFLATE decoder.",gzip_roundtrip
+,,"For any data and any compression level, the library's DEFLATE decompressor (Inflate.inflate, the one it ships) turns the output of its DEFLATE compressor (deflateRaw) back into exactly the original data, provided the decompressor's size limit is at least the size of the data.",deflate_roundtrip
+,Decoding,,
+,,"The library's DEFLATE decompressor (Inflate.inflate) agrees with a separate formal model of the DEFLATE standard. Whenever it succeeds, the model decodes the same input to the same output (no conditions). It succeeds with a given output exactly when the model decodes the input to that output, provided that output fits under its size limit; like ordinary DEFLATE decompressors, both ignore unused data after the last block. And every input that is exactly one valid DEFLATE stream (apart from unused padding bits in its last byte) is decompressed successfully, to the output the model gives, provided that output fits under the size limit.",inflate_follows_deflate_standard
+,Fast decoders,,
+,,"The buffer-based decompressor InflateBuf.inflate returns exactly the same result as the verified reference decompressor for every input, size limit and size hint, including the same error messages.",inflateBuf_matches_reference
+,Checksums,,
+,,"The library's fast, table-based CRC-32 computes the same value as the bit-by-bit CRC-32 definition, for every starting value and every input. And computing a CRC-32 in two pieces (the first part, then continuing from its result over the second part) gives the same checksum as computing it over all the data at once.",crc32_correct
+,,"The library's Adler-32 processes the data exactly as the Adler-32 definition does, for every starting state and every input. Computing it in two pieces (the first part, then continuing from its result over the second part) gives the same checksum as computing it over all the data at once. And combining the Adler-32 checksums of two pieces with adler32_combine (zlib's formula, which also needs the length of the second piece) gives the Adler-32 of the two pieces joined together.",adler32_correct

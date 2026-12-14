@@ -1,0 +1,16 @@
+{
+  "adler32_correct": {"kind": "PRIMARY", "spec_module": "SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.Checksums", "proof": "ZipProofs.adler32_correct", "uses": [], "used_by": []},
+  "crc32_correct": {"kind": "PRIMARY", "spec_module": "SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.Checksums", "proof": "ZipProofs.crc32_correct", "uses": [], "used_by": []},
+  "deflate_roundtrip": {"kind": "PRIMARY", "spec_module": "SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.RoundTrip", "proof": "ZipProofs.deflate_roundtrip", "uses": ["huffman_prefix_free", "inflate_matches_reference"], "used_by": []},
+  "gzip_header_bytes": {"kind": "SECONDARY", "spec_module": "SPEC.ZipSpec.SECONDARY_SPECS.GzipFormat", "proof": "ZipProofs.gzip_header_bytes", "uses": [], "used_by": ["gzip_roundtrip"]},
+  "gzip_roundtrip": {"kind": "PRIMARY", "spec_module": "SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.RoundTrip", "proof": "ZipProofs.gzip_roundtrip", "uses": ["gzip_header_bytes", "gzip_trailer_crc32", "gzip_trailer_isize", "huffman_prefix_free"], "used_by": []},
+  "gzip_trailer_crc32": {"kind": "SECONDARY", "spec_module": "SPEC.ZipSpec.SECONDARY_SPECS.GzipFormat", "proof": "ZipProofs.gzip_trailer_crc32", "uses": [], "used_by": ["gzip_roundtrip"]},
+  "gzip_trailer_isize": {"kind": "SECONDARY", "spec_module": "SPEC.ZipSpec.SECONDARY_SPECS.GzipFormat", "proof": "ZipProofs.gzip_trailer_isize", "uses": [], "used_by": ["gzip_roundtrip"]},
+  "huffman_prefix_free": {"kind": "SECONDARY", "spec_module": "SPEC.ZipSpec.SECONDARY_SPECS.HuffmanCodes", "proof": "ZipProofs.huffman_prefix_free", "uses": [], "used_by": ["deflate_roundtrip", "gzip_roundtrip", "inflate_follows_deflate_standard", "inflate_matches_reference", "zlib_roundtrip"]},
+  "inflateBuf_matches_reference": {"kind": "PRIMARY", "spec_module": "SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.FastDecoders", "proof": "ZipProofs.inflateBuf_matches_reference", "uses": [], "used_by": []},
+  "inflate_follows_deflate_standard": {"kind": "PRIMARY", "spec_module": "SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.Decoding", "proof": "ZipProofs.inflate_follows_deflate_standard", "uses": ["huffman_prefix_free", "inflate_matches_reference"], "used_by": []},
+  "inflate_matches_reference": {"kind": "SECONDARY", "spec_module": "SPEC.ZipSpec.SECONDARY_SPECS.FastDecoders", "proof": "ZipProofs.inflate_matches_reference", "uses": ["huffman_prefix_free"], "used_by": ["deflate_roundtrip", "inflate_follows_deflate_standard"]},
+  "zlib_header_check": {"kind": "SECONDARY", "spec_module": "SPEC.ZipSpec.SECONDARY_SPECS.ZlibFormat", "proof": "ZipProofs.zlib_header_check", "uses": [], "used_by": ["zlib_roundtrip"]},
+  "zlib_roundtrip": {"kind": "PRIMARY", "spec_module": "SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.RoundTrip", "proof": "ZipProofs.zlib_roundtrip", "uses": ["huffman_prefix_free", "zlib_header_check", "zlib_trailer_adler32"], "used_by": []},
+  "zlib_trailer_adler32": {"kind": "SECONDARY", "spec_module": "SPEC.ZipSpec.SECONDARY_SPECS.ZlibFormat", "proof": "ZipProofs.zlib_trailer_adler32", "uses": [], "used_by": ["zlib_roundtrip"]}
+}

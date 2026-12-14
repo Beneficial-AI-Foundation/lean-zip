@@ -54,7 +54,20 @@ package «lean-zip» where
 
 require zipCommon from git "https://github.com/kim-em/lean-zip-common" @ "a9ffa91f53ff542c3ce96619d7b455d676e8ebc9"
 
+/-! VeriApps layers (see AGENTS.md). `Zip` is the code: the implementation together with
+    its reference models and internal lemmas, under the module names downstream users import.
+    `SPEC` states every guarantee as `ZipSpec.<name> : Prop`; `PROOF` proves each one as
+    `ZipProofs.<name>`. Neither is needed by users of the library. -/
+@[default_target]
 lean_lib Zip
+
+@[default_target]
+lean_lib SPEC where
+  roots := #[`SPEC.ZipSpec]
+
+@[default_target]
+lean_lib PROOF where
+  roots := #[`PROOF.ZipProofs]
 
 -- ByteArray.copyWithin primitive (project-local stopgap for lean#14158);
 -- no external library, always compiled.
@@ -150,6 +163,9 @@ extern_lib libinflate_fast_ffi pkg := do
   buildStaticLib (pkg.staticLibDir / name) #[ffiO]
 
 lean_lib ZipTest where
+  -- only the test modules (ZipTest.*): the module ZipTest itself is the root of lean_exe test, and a module
+  -- that is both a library module and an executable root is refused by VeriLib's analysis (probe-lean)
+  roots := #[]
   globs := #[.submodules `ZipTest]
 
 @[default_target]

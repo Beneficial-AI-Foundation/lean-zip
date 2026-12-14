@@ -10,7 +10,7 @@
 # clean completion; any uncaught exception, panic, or sanitizer trap
 # terminates with non-zero status.
 #
-# Usage (from the repo root):
+# Usage (from the Lake project folder, SRC/LEAN):
 #   conformance/fuzz-inflate.sh [seconds]          # default 30
 #   LEAN_ZIP_FUZZ_SECONDS=60 conformance/fuzz-inflate.sh
 #   LEAN_ZIP_FUZZ_SEED=0x1234 conformance/fuzz-inflate.sh 10

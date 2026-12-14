@@ -18,7 +18,7 @@ theorem zlib_decompressSingle_compress (data : ByteArray) (level : UInt8)
 
 This theorem rests on lower level theorems about the DEFLATE algorithm,
 `inflate (deflateRaw data level) = .ok data`, and on more than 1,100 theorems
-across ~32k lines of proof in [`Zip/Spec/`](Zip/Spec). There are no `sorry`s,
+across ~32k lines of proof in [`Zip/Spec/`](SRC/LEAN/Zip/Spec). There are no `sorry`s,
 and CI re-checks the proofs on every change.
 
 Astonishingly, both the implementation, and the verification, are written
@@ -123,6 +123,15 @@ Add to your `lakefile.lean`:
 require "kim-em" / "lean-zip"
 ```
 
+In this repository the Lake project is in `SRC/LEAN`, so a `require` from git names that folder
+(the module names are the same as upstream):
+
+```lean
+require «lean-zip» from git "https://github.com/Beneficial-AI-Foundation/lean-zip" @ "<commit>" / "SRC/LEAN"
+```
+
+(`lakefile.toml`: `[[require]]` with `git = "…"`, `rev = "<commit>"` and `subDir = "SRC/LEAN"`.)
+
 The codec is pure Lean: no system libraries required.
 
 ```lean
@@ -148,8 +157,8 @@ as a zip-bomb guard; unlike typical C APIs there is no unlimited mode — `0`
 means zero bytes.
 
 CRC-32 and Adler-32 have verified implementations too
-([`Zip.Native.Crc32`](Zip/Native/Crc32.lean),
-[`Zip.Native.Adler32`](Zip/Native/Adler32.lean)), each proved equal to its
+([`Zip.Native.Crc32`](SRC/LEAN/Zip/Native/Crc32.lean),
+[`Zip.Native.Adler32`](SRC/LEAN/Zip/Native/Adler32.lean)), each proved equal to its
 specification.
 
 Sibling libraries:
@@ -163,13 +172,20 @@ Sibling libraries:
 
 ## How it's organized
 
-- [`Zip/Native/`](Zip/Native): the pure-Lean implementation
-- [`Zip/Spec/`](Zip/Spec): formal specifications and the correctness proofs
-- [`ZipTest/`](ZipTest): unit tests for the native implementation
-- [`conformance/`](conformance): a dev-only sub-package testing the native
+The Lake project is in [`SRC/LEAN`](SRC/LEAN) (the VeriApps layout, see
+[`AGENTS.md`](AGENTS.md)); module names are unchanged (`import Zip`, `Zip.Native.*`,
+`Zip.Spec.*`).
+
+- [`Zip/Native/`](SRC/LEAN/Zip/Native): the pure-Lean implementation
+- [`Zip/Spec/`](SRC/LEAN/Zip/Spec): formal specifications and the correctness proofs
+- [`SPEC/`](SRC/LEAN/SPEC) and [`PROOF/`](SRC/LEAN/PROOF): the library's headline guarantees as
+  named specs (`ZipSpec.<name>`) with one proof each (`ZipProofs.<name>`), listed in plain
+  English in [`specs.csv`](specs.csv)
+- [`ZipTest/`](SRC/LEAN/ZipTest): unit tests for the native implementation
+- [`conformance/`](SRC/LEAN/conformance): a dev-only sub-package testing the native
   codec against system zlib (via lean-zlib) — translation validation plus RFC
   interop in both directions, and a deterministic fuzz harness
-- [`c/`](c): four small stopgap primitives (word-sized reads, in-place
+- [`c/`](SRC/LEAN/c): four small stopgap primitives (word-sized reads, in-place
   copies) that Lean core doesn't expose yet. Each has a pure-Lean reference
   body; the proofs are about the reference bodies, and the C is trusted to
   match them (cross-checked at runtime by the conformance sweeps). Together
@@ -191,17 +207,18 @@ were transcribed from the same RFC.
 
 ## Requirements
 
-- Lean toolchain per [`lean-toolchain`](lean-toolchain), via
+- Lean toolchain per [`SRC/LEAN/lean-toolchain`](SRC/LEAN/lean-toolchain), via
   [elan](https://github.com/leanprover/elan). Nothing else: the library and
   its tests build without any system C library.
-- The dev-only [`conformance/`](conformance) sub-package additionally needs
+- The dev-only [`conformance/`](SRC/LEAN/conformance) sub-package additionally needs
   system zlib and `pkg-config` (or `ZLIB_CFLAGS`/`ZLIB_LDFLAGS`); on NixOS,
   [`shell.nix`](shell.nix) provides both.
 
 ## Building and testing
 
 ```bash
-lake build      # library + tests (kernel re-checks every proof)
+cd SRC/LEAN
+lake build      # library, specs, proofs + tests (kernel re-checks every proof)
 lake test       # run the native test suite
 
 lake -d conformance build   # native↔zlib conformance suite (needs zlib)

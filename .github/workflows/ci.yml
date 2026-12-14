@@ -49,6 +49,18 @@ jobs:
       - name: Test
         run: lake -R test
 
+      - name: Build and smoke-test the leanzip command-line program
+        run: |
+          lake -R build leanzip
+          exe=.lake/build/bin/leanzip
+          for fmt in gzip zlib raw; do
+            $exe compress --format $fmt ../../README.md /tmp/c.bin
+            $exe decompress /tmp/c.bin /tmp/d.bin
+            cmp /tmp/d.bin ../../README.md
+          done
+          $exe compress ../../README.md /tmp/r.gz && gunzip -c /tmp/r.gz | cmp - ../../README.md
+          gzip -c ../../README.md > /tmp/g.gz && $exe decompress /tmp/g.gz /tmp/g.txt && cmp /tmp/g.txt ../../README.md
+
   conformance:
     # Dev-only conformance/ sub-package: the native codec vs system zlib
     # (via lean-zlib), including RFC interop in both directions and a

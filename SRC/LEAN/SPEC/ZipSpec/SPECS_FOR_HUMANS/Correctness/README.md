@@ -30,8 +30,12 @@ prefix-free, and the shipped decompressor agreeing with the reference one.
   the definitions of the functions they mention); in the whole certificate only
   `decompressed_size_bounded` (Stability) is free of them
   (`#print axioms`), so these proofs trust Lean's compiler and the `bv_decide` checker on top of
-  the kernel. The audit in `SRC/packaging/check_axioms.py` (only `propext`, `Classical.choice`,
-  `Quot.sound` allowed) fails for them for this reason.
+  the kernel. **The project accepts these axioms as trusted.** They are shown, not hidden: each
+  spec's description (and so the certificate) says how many its proof relies on, and
+  `verification.json` at the repository root lists every one (158 distinct axioms in all). The
+  audits (`SRC/BUILD/check_proofs.py`, `SRC/packaging/check_axioms.py`) allow the three standard
+  axioms and `bv_decide` axioms and fail on anything else, such as `sorryAx`, `native_decide`
+  or a hand-written axiom.
 - **`@[implemented_by]` in the compressor.** The compiled code runs
   `lz77ChainLazyIterPMergedH3Native` / `lz77ChainLazyIterPMergedNoH3Native` in place of
   `lz77ChainLazyIterPMergedH3` / `…NoH3`, and `distCodeWordBytesImpl` in place of `distCodeWord`. All three are proved equal
@@ -70,7 +74,8 @@ prefix-free, and the shipped decompressor agreeing with the reference one.
 
 ## Open obligations (wanted, not proved)
 
-- Removing the trust in `bv_decide` (kernel-checked proofs instead of the 86 `bv_decide` calls).
+- Removing the trust in `bv_decide` (kernel-checked proofs instead of the 86 `bv_decide` calls);
+  until then the axioms are accepted as trusted and listed.
 - Round trip for multi-member gzip input and for headers with optional fields (the round-trip spec
   covers what the library's own compressor writes: one member, no optional fields).
 - A proof that the trusted C primitives match their Lean reference bodies.

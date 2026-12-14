@@ -17,6 +17,10 @@ of at least two bytes whose first byte has compression method 8 and whose first 
 zlib header check (read as one number they are divisible by 31), and Inflate.inflate on everything
 else.
 
+Trust: besides Lean's kernel and its three standard axioms, this proof relies on 2 bv_decide axioms
+(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
+the kernel). The project accepts them as trusted; verification.json lists each one.
+
 RFC reference: RFC 1952 section 2.3.1 (ID1 = 1F and ID2 = 8B identify a gzip member) and RFC 1950
 section 2.2 (compression method 8 in the CMF byte, and the FCHECK rule that CMF and FLG read as one
 number are a multiple of 31). Choosing a format from the first bytes is the library's own behaviour,

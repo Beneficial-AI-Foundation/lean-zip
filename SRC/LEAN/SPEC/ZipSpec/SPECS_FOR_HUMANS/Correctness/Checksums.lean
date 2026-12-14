@@ -23,6 +23,10 @@ the same value as the bit-by-bit one for every starting value and every input. A
 CRC-32 in two pieces (the first part, then continuing from its result over the second part) gives
 the same checksum as computing it over all the data at once.
 
+Trust: besides Lean's kernel and its three standard axioms, this proof relies on 5 bv_decide axioms
+(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
+the kernel). The project accepts them as trusted; verification.json lists each one.
+
 RFC reference: RFC 1952 section 2.3.1 (the CRC32 field: the CRC-32 of the uncompressed data, as in
 ISO 3309 and ITU-T V.42) and section 8 (sample CRC code).
 -/
@@ -51,6 +55,10 @@ first part, then continuing from its result over the second part) gives the same
 computing it over all the data at once. And combining the Adler-32 checksums of two pieces with
 adler32_combine (zlib's formula, which also needs the length of the second piece) gives the Adler-32
 of the two pieces joined together.
+
+Trust: besides Lean's kernel and its three standard axioms, this proof relies on 2 bv_decide axioms
+(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
+the kernel). The project accepts them as trusted; verification.json lists each one.
 
 RFC reference: RFC 1950 section 2.2 (the ADLER32 field and its definition, two sums modulo 65521),
 section 8.2 (the Adler-32 algorithm) and section 9 (sample code). adler32_combine is zlib's function

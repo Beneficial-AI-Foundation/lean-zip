@@ -18,6 +18,8 @@ gzip unpacker GzipDecode.decompress (counting all members together), the zlib un
 ZlibDecode.decompress, and the format-detecting decompressAuto. The buffer-based raw decompressor
 InflateBuf.inflate is not in this list; its bound is part of the spec inflateBuf_matches_reference.
 
+Trust: only Lean's kernel and its three standard axioms.
+
 RFC reference: no RFC item sets an output limit. RFC 1951 section 3.3 requires a compliant
 decompressor to accept blocks of arbitrary size, which is why the caller needs a limit of its own;
 this spec is about that limit.

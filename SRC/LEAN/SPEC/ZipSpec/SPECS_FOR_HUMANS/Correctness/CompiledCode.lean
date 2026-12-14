@@ -18,6 +18,10 @@ lz77ChainLazyIterPMergedNoH3Native equal lz77ChainLazyIterPMergedH3 and
 lz77ChainLazyIterPMergedNoH3, and the distance-code lookup distCodeWordBytesImpl equals
 distCodeWord. These are all the implemented_by substitutions in the library.
 
+Trust: besides Lean's kernel and its three standard axioms, this proof relies on 1 bv_decide axiom
+(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
+the kernel). The project accepts them as trusted; verification.json lists each one.
+
 RFC reference: RFC 1951 section 4 (compression algorithm details: finding duplicated strings with
 hash chains and lazy matching, which the RFC gives as advice and not as a requirement) and section
 3.2.5 (the table of distance codes that distCodeWord looks up). The equality itself is about this

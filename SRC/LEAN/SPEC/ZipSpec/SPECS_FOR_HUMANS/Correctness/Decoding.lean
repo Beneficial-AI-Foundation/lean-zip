@@ -22,6 +22,10 @@ limit. The model, and so the decompressor, also accepts some streams that zlib r
 Huffman codes, dynamic headers declaring 287 or 288 literal/length codes (RFC 1951 section 3.2.7
 gives the range 257 to 286), and dynamic headers declaring 31 or 32 distance codes.
 
+Trust: besides Lean's kernel and its three standard axioms, this proof relies on 2 bv_decide axioms
+(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
+the kernel). The project accepts them as trusted; verification.json lists each one.
+
 RFC reference: RFC 1951 section 3.2 (the compressed block format, sections 3.2.3 to 3.2.7), which
 the formal model transcribes, and section 1.4 (a compliant decompressor must accept and decompress
 any conforming data set).

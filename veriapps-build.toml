@@ -1,21 +1,139 @@
-# What VeriLib needs to certify lean-zip. VeriLib reads this file from the released commit.
-# lean-zip is a library: there are no downloads, so there is no [build] section, no
-# [platform.*] section and no output. It says WHAT is needed, never where to get it: no URLs.
+# How lean-zip is certified and how its command-line program `leanzip` is built for a release.
+# VeriLib reads this file from the tagged commit, builds on its own machines and signs the
+# result; VeriApps lists the downloads.
+#
+# It says WHAT is needed, never where to get it: VeriLib fetches every input from its own
+# pinned list (Debian snapshot, Lean release, [[source]] archives by sha256) and checks each
+# hash. The repository and commit come from the release request (the tagged commit), so
+# neither is written here.
+#
+# How VeriLib runs it:
+#   - Builder image: Debian 12 from a pinned snapshot, plus [build].system_packages, plus the
+#     Lean toolchain [app].lean_toolchain unpacked at /opt/lean.
+#   - Each [[source]] is placed in /deps/<name>; the app (git archive of the commit) in /src.
+#   - [build].steps run in order in /src, offline, as a non-root user, with TZ=UTC,
+#     LC_ALL=C.UTF-8 and SOURCE_DATE_EPOCH = the commit's time.
+#   - Only /out/<[app].output> is kept. The build runs twice; the outputs must match.
+#
+# Every build, on every platform, first checks all proofs (SRC/BUILD/check_proofs.py, with the
+# pinned `lean` alone: no Lake, no network) and requires the regenerated record to equal the
+# committed verification.json byte for byte. The record lists the bv_decide axioms each proof
+# relies on; the project accepts those as trusted and no other non-standard axiom.
 
 [app]
 slug = "lean-zip"
-version = "4.35.0-rc2"                              # lean-zip versions follow the Lean toolchain
-lean_toolchain = "leanprover/lean4:v4.35.0-rc2"    # must equal SRC/LEAN/lean-toolchain
+version = "4.35.0-rc3"                              # lean-zip versions follow the Lean toolchain
+lean_toolchain = "leanprover/lean4:v4.35.0-rc3"    # must equal SRC/LEAN/lean-toolchain
+platform = "linux/amd64"
+output = "leanzip-linux-x86_64.tar.gz"
+reproducible = true
 
-# The Lean code the certificate is about.
+[build]
+# Debian 12 package names, installed from VeriLib's pinned snapshot. No C compiler is needed:
+# the program's C code includes only lean.h and compiler headers, and the Lean toolchain's
+# own clang compiles and links it.
+system_packages = ["python3"]
+
+steps = [
+  # The Lake dependency zipCommon (Lean sources), from the pinned archive below
+  "mkdir -p /build/zipCommon",
+  "tar -xzf /deps/zipCommon/lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz -C /build/zipCommon --strip-components=1",
+  # Every proof must check and reproduce the committed record exactly
+  "cp verification.json /build/recorded.json && LEANZIP_LEAN=/opt/lean/bin/lean LEANZIP_ZIPCOMMON=/build/zipCommon python3 SRC/BUILD/check_proofs.py && cmp /build/recorded.json verification.json",
+  # Build dist/leanzip (runs the self-test) and pack it byte for byte the same on every run
+  "LEANZIP_ZIPCOMMON=/build/zipCommon python3 SRC/BUILD/build.py --toolchain /opt/lean --out /out/leanzip-linux-x86_64.tar.gz",
+]
+
+# The Lean code the certificate is about: the Lake project in SRC/LEAN. Zip is the
+# implementation with its reference models and internal lemmas, SPEC the statements (user
+# promises in SPECS_FOR_HUMANS, supporting facts in SECONDARY_SPECS), PROOF the proofs.
+# LeanZipCli is the root of the program; it is not part of the certified library.
 [lean]
 src_dir = "SRC/LEAN"
 modules = ["Zip", "SPEC.ZipSpec", "PROOF.ZipProofs"]
+exe_root = "LeanZipCli"
+
+# macOS on Apple silicon. Not the Debian image: VeriLib runs it on a macOS builder with the
+# Xcode Command Line Tools and the Lean toolchain installed with elan (LEAN_TOOLCHAIN points
+# at it). Otherwise as above: [[source]] archives of this platform in /deps/<name>, the app
+# in /src, steps in /src, offline, non-root, TZ=UTC, SOURCE_DATE_EPOCH = the commit's time,
+# only /out/<output> kept, run twice, outputs must match.
+# The script builds static GMP and libuv for macOS 14 from the sources below, checks the
+# proofs like the Linux build, builds leanzip (self-test), signs it ad hoc and packs a
+# deterministic ZIP. leanzip is a terminal program: the ZIP holds a folder, not an .app bundle.
+[platform.macos-arm64]
+platform = "darwin/arm64"
+os = "macOS 15 on Apple silicon"
+minimum_macos = "14.0"                      # MACOSX_DEPLOYMENT_TARGET of everything built
+lean_toolchain = "leanprover/lean4:v4.35.0-rc3"
+tools = ["/usr/bin/clang", "/usr/bin/make", "/usr/bin/python3", "/usr/bin/codesign", "/usr/bin/otool", "/usr/bin/ditto"]
+sources = ["zipCommon", "gmp", "libuv"]
+output = "leanzip-macos-arm64.zip"
+reproducible = true
+signing = "ad hoc (codesign --sign -); VeriLib signs the release"
+steps = [
+  "bash SRC/BUILD/release_macos.sh /deps /out",
+]
+
+# Third-party sources: name, version and hash only. VeriLib never uses a URL from this file.
 
 # Lake dependency `zipCommon` at the rev in SRC/LEAN/lake-manifest.json
-# (the GitHub archive of kim-em/lean-zip-common at that commit).
+# (the GitHub archive of kim-em/lean-zip-common at that commit). Lean sources; used on every platform.
 [[source]]
 name = "zipCommon"
 version = "a9ffa91f53ff542c3ce96619d7b455d676e8ebc9"
 file = "lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz"
 sha256 = "656b54bb0ff186e98ec1e33c550744ed56508b7c5213b5177bc1fcbc42ae90c6"
+
+[[source]]
+name = "gmp"
+version = "6.3.0"
+file = "gmp-6.3.0.tar.xz"
+sha256 = "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
+platforms = ["macos-arm64"]
+
+[[source]]
+name = "libuv"
+version = "1.53.0"
+file = "libuv-v1.53.0-dist.tar.gz"
+sha256 = "21425fa398be98b51181a1885df31428092d5435c4373a396351e427322e5f1b"
+platforms = ["macos-arm64"]
+
+# ---------------------------------------------------------------------------
+# Windows x86_64. The [build] section above is the Linux recipe and is not used here.
+#
+# How it runs:
+#   - Builder: a Windows x86_64 machine (Windows Server 2022 or Windows 10 1903+), with only
+#     what Windows itself ships: PowerShell 5.1, tar.exe (bsdtar) and robocopy.
+#   - Every file listed in [[platform.windows-x86_64.source]] and the zipCommon [[source]]
+#     archive above are placed in C:\deps; the app (git archive of the commit) in C:\src.
+#   - The command runs in C:\src, offline, with SOURCE_DATE_EPOCH = the commit's time. It checks
+#     every input's sha256, unpacks Lean, Python and zipCommon, checks the proofs and compares
+#     the regenerated record with verification.json, builds and self-tests leanzip.exe, and
+#     packs the zip (sorted names, fixed timestamps, no PE timestamp).
+#   - No MSYS2 or MinGW packages: nothing here needs C library headers or make.
+#   - Only C:\out\<output> is kept. The build runs twice in the same work_dir; the outputs must
+#     match byte for byte.
+[platform.windows-x86_64]
+platform = "windows/amd64"
+os = "Windows Server 2022 x86_64 (Windows 10 1903+ works)"
+lean_toolchain = "leanprover/lean4:v4.35.0-rc3"   # the Windows release: lean-4.35.0-rc3-windows.zip
+requires = ["powershell 5.1", "tar.exe", "robocopy"]
+work_dir = 'C:\lzb'
+sources = ["zipCommon"]       # the [[source]] archive above, plus the files below
+# {deps} and {out} are the build machine's input and output folders.
+steps = ['powershell -NoProfile -ExecutionPolicy Bypass -File SRC\BUILD\release_windows.ps1 -Deps "{deps}" -Out "{out}" -Work C:\lzb']
+output = "leanzip-windows-x86_64.zip"
+reproducible = true
+
+[[platform.windows-x86_64.source]]
+name = "lean"
+version = "4.35.0-rc3"
+file = "lean-4.35.0-rc3-windows.zip"
+sha256 = "60dc217df401fda0878efd0d5fdead952e4c7459ecab6d02f8348d7bfa12cf97"
+
+[[platform.windows-x86_64.source]]
+name = "python"
+version = "3.12.10"
+file = "python-3.12.10-embed-amd64.zip"
+sha256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"

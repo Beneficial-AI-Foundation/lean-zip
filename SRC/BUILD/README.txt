@@ -1,0 +1,41 @@
+leanzip
+=======
+
+A command-line program that compresses and decompresses one file in the gzip (RFC 1952),
+zlib (RFC 1950) or raw DEFLATE (RFC 1951) format. It is built from lean-zip, a DEFLATE
+implementation written in Lean 4 whose guarantees are machine-checked.
+
+    leanzip compress   [--format gzip|zlib|raw] [--level 0..10] <input> <output>
+    leanzip decompress [--max-size BYTES] <input> <output>
+    leanzip --self-test
+    leanzip --version
+
+Defaults: gzip, level 6, and a limit of 1 GiB (1073741824 bytes) on the decompressed size.
+To decompress more than that, give a larger --max-size. `decompress` recognizes the format
+from the first bytes of the file. Files are read and written whole: the program needs memory
+for the input and the output together.
+
+It is a terminal program and has no window. On Windows run it from PowerShell or the Command
+Prompt; on macOS from Terminal.
+
+First run
+---------
+The program is not notarized by Apple and not signed by Microsoft, so the system warns the
+first time. macOS: after a download through a browser, run once
+    xattr -d com.apple.quarantine leanzip
+Windows: choose "More info", then "Run anyway", or right-click the file, Properties, Unblock.
+
+What is proved, and what is trusted
+-----------------------------------
+The specifications (in plain English: specs.csv in the source repository) are about the
+library functions this program calls. verification.json in this folder is the record of the
+proof check made during this build; it lists, for each specification, the bv_decide axioms
+its proof relies on. Those axioms are bit-vector facts that Lean's bv_decide tactic checked
+with compiled code and a SAT certificate, not with the Lean kernel; the project accepts them
+as trusted. Also trusted, not proved: the Lean compiler and runtime, twelve small C
+primitives, and this program's own argument and file handling.
+
+Platforms: Windows x86-64, macOS 14 or later on Apple silicon, Linux x86-64.
+
+Source and license: https://github.com/Beneficial-AI-Foundation/lean-zip (Apache 2.0).
+The licenses of the code linked into the program are in the licenses folder.

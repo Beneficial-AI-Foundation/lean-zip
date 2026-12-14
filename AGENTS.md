@@ -19,13 +19,33 @@ The project's own conventions (build, proofs, specifications, tests, commits) ar
   description, Lean name), ordered Security, Privacy, Stability, Correctness. The docstrings and
   specs.csv say the same thing. Regenerate it whenever specs change.
 - Never weaken a statement to make it provable; never describe a guarantee as proved without a
-  checked proof; no sorry/admit; only the axioms propext, Classical.choice, Quot.sound.
-- veriapps-build.toml builds offline from pinned [[source]] files only; no URLs, no downloads.
+  checked proof; no sorry/admit. Axioms: propext, Classical.choice, Quot.sound, and the axioms
+  that `bv_decide` records (`<lemma>._native.bv_decide.ax_<n>`), which the project accepts as
+  trusted. No other axiom (so no `native_decide`, no hand-written `axiom`). Every PRIMARY
+  description states, in a sentence starting "Trust:", how many bv_decide axioms its proof
+  relies on (this is what the certificate shows); verification.json lists each one.
+  `SRC/BUILD/check_proofs.py` fails if a count is wrong.
+- Each PRIMARY description ends with "RFC reference:", naming the item of RFC 1950, 1951 or
+  1952 it relates to (or saying that no RFC item states it).
+- veriapps-build.toml builds offline from pinned inputs only (name, version, file, sha256); no
+  URLs. It builds the command-line program `leanzip` (SRC/LEAN/LeanZipCli.lean) for Linux,
+  macOS (Apple silicon) and Windows with the scripts in SRC/BUILD; every platform must be
+  reproducible (two runs, same bytes). The pinned hashes are repeated in
+  SRC/BUILD/release_macos.sh and SRC/BUILD/release_windows.ps1: keep the three in sync.
+- verification.json (repository root) is the committed record of the proof check. Every release
+  build regenerates it and fails if it differs, so regenerate and commit it whenever a Lean
+  file, SRC/LEAN/c, specs.csv or check_proofs.py changes.
+- Binaries are published only by VeriLib from a `v*` tag (.github/workflows/verilib-release.yml).
+  No GitHub Releases, and no build output is committed.
 
 Commands (from `SRC/LEAN`):
 
     lake build                                                     # code, specs, proofs, tests
     lake test
     python3 ../packaging/check_axioms.py ../../specs.csv ZipProofs PROOF.ZipProofs
+    python3 ../BUILD/write_specs_csv.py                            # specs.csv from the docstrings
+    python3 ../BUILD/check_proofs.py                               # all proofs, layers, axioms -> verification.json
+    SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python3 ../BUILD/build.py \
+        --toolchain ~/.elan/toolchains/<toolchain> --out /tmp/leanzip-linux-x86_64.tar.gz
     lake env lean --run ../TOOLS/SpecGraph.lean json > SPEC/dependencies.json
     lake env lean --run ../TOOLS/SpecGraph.lean md   > SPEC/DEPENDENCIES.md

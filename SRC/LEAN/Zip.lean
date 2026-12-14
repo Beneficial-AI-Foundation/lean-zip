@@ -70,6 +70,7 @@ import Zip.Spec.InflateRawSuffix
 import Zip.Spec.GzipCorrect
 import Zip.Spec.ZlibCorrect
 import Zip.Spec.InflateOutputBound
+import Zip.Spec.DecoderGuarantees
 import Zip.Spec.ContainerProduction
 import Zip.Spec.ChecksumStandard
 import Zip.Spec.LZ77NativeEntryCorrect

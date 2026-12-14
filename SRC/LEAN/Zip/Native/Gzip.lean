@@ -33,10 +33,6 @@ def scanToZero (data : ByteArray) (pos : Nat) : Nat :=
   else pos
 termination_by data.size - pos
 
-/-- Upper bound on the number of concatenated members one call decodes. A stream
-    with exactly `maxMembers` members is accepted; one more is rejected. -/
-def maxMembers : Nat := 1000
-
 /-- DEFLATE cannot expand by more than 1032:1 (a 258-byte match costs at least
     2 bits), so a trailer `ISIZE` above `1032 * input size` is necessarily forged.
     Used to bound the speculative presize by the size of the input actually supplied. -/
@@ -140,8 +136,10 @@ def decompressMember (data : ByteArray) (pos memberMax : Nat) (first : Bool) :
   return (decompressed, endPos + 8)
 
 /-- Member loop of `decompress`. `fuel` bounds the number of members still
-    allowed; `result` accumulates the output; `first` is true only before the
-    first member has been decoded.
+    allowed (it exists for termination: `decompress` passes the input size, and a
+    member is at least 18 bytes, so it never runs out on a real stream);
+    `result` accumulates the output; `first` is true only before the first member
+    has been decoded.
 
     The stream ends at the end of input **or** at the first position (after at
     least one member) where no gzip magic starts — trailing bytes that are not a
@@ -165,8 +163,8 @@ def decompressLoop (data : ByteArray) (maxOutputSize : Nat) (fuel pos : Nat)
         throw "Gzip: total output exceeds maximum size"
       decompressLoop data maxOutputSize fuel pos' result false
 
-/-- Decompress a gzip stream (RFC 1952). Supports concatenated members
-    (at most `maxMembers`). Returns the decompressed data.
+/-- Decompress a gzip stream (RFC 1952). Supports any number of concatenated
+    members (RFC 1952 §2.2). Returns the members' data in order.
 
     `maxOutputSize` (default 1 GiB) caps the *total* output across all
     concatenated members as a zip-bomb guard; a successful result never exceeds
@@ -183,14 +181,17 @@ def decompressLoop (data : ByteArray) (maxOutputSize : Nat) (fuel pos : Nat)
 def decompress (data : ByteArray) (maxOutputSize : Nat := 1024 * 1024 * 1024) :
     Except String ByteArray :=
   if data.size < 10 then .error "Gzip: input too short for gzip header"
-  else decompressLoop data maxOutputSize maxMembers 0 .empty true
+  else decompressLoop data maxOutputSize data.size 0 .empty true
 
 end GzipDecode
 
 namespace GzipEncode
 
 /-- Compress data to gzip format (RFC 1952).
-    Level 0 = stored, 1 = fixed Huffman, 2–4 = lazy LZ77, 5+ = dynamic Huffman. -/
+    Level 0 writes stored blocks. Levels 1 (fastest) to 10 search harder for
+    matches as the level rises; levels above 10 behave as 10. The block type
+    (stored, fixed Huffman or dynamic Huffman) is chosen per input, not fixed by
+    the level. -/
 def compress (data : ByteArray) (level : UInt8 := 1) : ByteArray :=
   let deflated := Deflate.deflateRaw data level
   -- Gzip header: ID1=0x1f, ID2=0x8b, CM=8, FLG=0, MTIME=0, XFL, OS=255
@@ -214,6 +215,10 @@ namespace ZlibDecode
 
 /-- Decompress a zlib stream (RFC 1950).
     Returns the decompressed data.
+
+    The stream is the two-byte header, one DEFLATE stream and the four-byte
+    Adler-32; any bytes after the Adler-32 are ignored (zlib streams, unlike
+    gzip, do not concatenate).
 
     `maxOutputSize` (default 1 GiB) is forwarded to the inner
     `Inflate.inflateRaw`; this layer adds no separate guard. Unlike the
@@ -263,7 +268,10 @@ end ZlibDecode
 namespace ZlibEncode
 
 /-- Compress data to zlib format (RFC 1950).
-    Level 0 = stored, 1 = fixed Huffman, 2–4 = lazy LZ77, 5+ = dynamic Huffman. -/
+    Level 0 writes stored blocks. Levels 1 (fastest) to 10 search harder for
+    matches as the level rises; levels above 10 behave as 10. The block type
+    (stored, fixed Huffman or dynamic Huffman) is chosen per input, not fixed by
+    the level. -/
 def compress (data : ByteArray) (level : UInt8 := 1) : ByteArray :=
   let deflated := Deflate.deflateRaw data level
   -- CMF: CM=8 (deflate), CINFO=7 (32K window)
@@ -328,7 +336,8 @@ def decompressAuto (data : ByteArray) (maxOutputSize : Nat := 1024 * 1024 * 1024
   | .rawDeflate => Inflate.inflate data maxOutputSize
 
 /-- Compress data with format selection.
-    Default: gzip format, level 1 (fixed Huffman). -/
+    Default: gzip format, level 1 (the fastest compressing level; the block type is chosen
+    per input). -/
 def compressAuto (data : ByteArray)
     (format : CompressFormat := .gzip) (level : UInt8 := 1) :
     ByteArray :=

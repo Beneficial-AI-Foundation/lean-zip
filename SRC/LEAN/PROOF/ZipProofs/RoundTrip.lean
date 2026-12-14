@@ -1,5 +1,5 @@
 import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.RoundTrip
-import Zip.Spec.DeflateRoundtripProduction
+import Zip.Spec.DecoderGuarantees
 import Zip.Spec.ContainerProduction
 
 /-!
@@ -19,6 +19,6 @@ theorem gzip_roundtrip : ZipSpec.gzip_roundtrip :=
   @Zip.Native.gzip_decompress_compress
 
 theorem deflate_roundtrip : ZipSpec.deflate_roundtrip :=
-  @Zip.Native.Deflate.inflate_deflateRaw
+  @Zip.Native.Deflate.inflate_deflateRaw_hint
 
 end ZipProofs

@@ -60,3 +60,12 @@ theorem lz77ChainLazyIterPMergedNoH3Native_eq :
     ite_self]
 
 end Zip.Native.Deflate
+
+namespace Zip.Native.Deflate
+
+/-- The third `@[implemented_by]` in the compressor, as a function equality:
+    the byte-table distance-code lookup the compiled code runs equals `distCodeWord`. -/
+theorem distCodeWordBytesImpl_eq : @distCodeWordBytesImpl = @distCodeWord :=
+  funext distCodeWordBytesImpl_eq_distCodeWord
+
+end Zip.Native.Deflate

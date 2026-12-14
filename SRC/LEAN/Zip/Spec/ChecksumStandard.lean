@@ -37,3 +37,9 @@ theorem Adler32.Native.adler32_one_eq_checksum (data : ByteArray) :
 theorem Adler32.Spec.checksum_check_value :
     Adler32.Spec.checksum [87, 105, 107, 105, 112, 101, 100, 105, 97] = 0x11E60398 := by
   decide_cbv
+
+/-- A check value that exercises the modulus: for 300 bytes `FF` both running sums
+    exceed 65521, and the definition gives zlib's `0xB90F2AE4`. ("Wikipedia" alone
+    never reaches the modulus, so it cannot tell 65521 from 65536.) -/
+theorem Adler32.Spec.checksum_wraps_check_value :
+    Adler32.Spec.checksum (List.replicate 300 255) = 0xB90F2AE4 := by decide +kernel

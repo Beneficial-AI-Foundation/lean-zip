@@ -11,9 +11,9 @@ entry points the certificate refers to.
 
 namespace ZipProofs
 
-theorem compiled_matchers_equal_proved_matchers :
-    ZipSpec.compiled_matchers_equal_proved_matchers :=
+theorem compiled_code_equals_proved_code : ZipSpec.compiled_code_equals_proved_code :=
   And.intro @Zip.Native.Deflate.lz77ChainLazyIterPMergedH3Native_eq
-    @Zip.Native.Deflate.lz77ChainLazyIterPMergedNoH3Native_eq
+    (And.intro @Zip.Native.Deflate.lz77ChainLazyIterPMergedNoH3Native_eq
+      @Zip.Native.Deflate.distCodeWordBytesImpl_eq)
 
 end ZipProofs

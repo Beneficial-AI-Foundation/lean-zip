@@ -1,7 +1,7 @@
 # lean-zip
 
-Formally verified DEFLATE (zlib/gzip containers, CRC-32/Adler-32) in pure
-Lean 4. Build system: Lake; toolchain per `lean-toolchain`.
+Formally verified DEFLATE (zlib/gzip containers, CRC-32/Adler-32) in
+Lean 4 (plus twelve small C primitives). Build system: Lake; toolchain per `lean-toolchain`.
 
 ## Build and Test
 
@@ -29,7 +29,7 @@ All paths below are under `SRC/LEAN/` (module names are unchanged).
 - `ZipTest/` — native unit tests (register new modules in `ZipTest.lean`)
 - `conformance/` — dev-only sub-package: native vs zlib (via lean-zlib),
   RFC interop, fuzz harness
-- `c/` — four stopgap `@[extern]` primitives, each with a Lean reference
+- `c/` — twelve stopgap `@[extern]` primitives in four C files, each with a Lean reference
   body and a correspondence proof
 - Shared utilities (Binary, Handle, BitReader) come from
   [lean-zip-common](https://github.com/kim-em/lean-zip-common)

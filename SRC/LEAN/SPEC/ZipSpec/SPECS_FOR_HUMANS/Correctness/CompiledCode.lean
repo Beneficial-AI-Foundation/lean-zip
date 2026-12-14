@@ -3,22 +3,31 @@ import Zip.Native.Deflate
 /-!
 # Compiled code
 
-Where the compiler is told to run a different function from the one the proofs are about
-(`@[implemented_by]`), the two functions are equal.
+The library tells the compiler in three places to run a different function from the one the proofs
+are about (`@[implemented_by]`). For each of the three, the two functions are equal. This does not
+cover the twelve C primitives (`@[extern]`), which are trusted to match their Lean bodies.
 -/
 
 namespace ZipSpec
 
 /--PRIMARY SPEC
-The two match-finding functions that the compiled compressor actually runs at levels 5 and above
-(lz77ChainLazyIterPMergedH3Native and lz77ChainLazyIterPMergedNoH3Native, substituted by the
-compiler through implemented_by) are equal to the two functions the proofs are about
-(lz77ChainLazyIterPMergedH3 and lz77ChainLazyIterPMergedNoH3): same result for every input.
+Each of the three functions that the compiled compressor runs in place of a proved one (substituted
+by the compiler through implemented_by) is equal to the function the proofs are about, with the same
+result for every input: the two match finders lz77ChainLazyIterPMergedH3Native and
+lz77ChainLazyIterPMergedNoH3Native equal lz77ChainLazyIterPMergedH3 and
+lz77ChainLazyIterPMergedNoH3, and the distance-code lookup distCodeWordBytesImpl equals
+distCodeWord. These are all the implemented_by substitutions in the library.
+
+RFC reference: RFC 1951 section 4 (compression algorithm details: finding duplicated strings with
+hash chains and lazy matching, which the RFC gives as advice and not as a requirement) and section
+3.2.5 (the table of distance codes that distCodeWord looks up). The equality itself is about this
+library's code, not an RFC item.
 -/
-def compiled_matchers_equal_proved_matchers : Prop :=
+def compiled_code_equals_proved_code : Prop :=
   @Zip.Native.Deflate.lz77ChainLazyIterPMergedH3Native
     = @Zip.Native.Deflate.lz77ChainLazyIterPMergedH3 ∧
   @Zip.Native.Deflate.lz77ChainLazyIterPMergedNoH3Native
-    = @Zip.Native.Deflate.lz77ChainLazyIterPMergedNoH3
+    = @Zip.Native.Deflate.lz77ChainLazyIterPMergedNoH3 ∧
+  @Zip.Native.Deflate.distCodeWordBytesImpl = @Zip.Native.Deflate.distCodeWord
 
 end ZipSpec

@@ -54,12 +54,17 @@ def tests : IO Unit := do
   let data := sample 300
   let gz := GzipEncode.compress data 6
 
-  -- Member limit: exactly `maxMembers` members are accepted, one more is not
+  -- No member cap: RFC 1952 §2.2 allows any number of concatenated members
   let one := GzipEncode.compress (ByteArray.mk #[7]) 1
-  expectOk "1000 members" (GzipDecode.decompress (repeatBytes one GzipDecode.maxMembers))
-    (repeatBytes (ByteArray.mk #[7]) GzipDecode.maxMembers)
-  expectError "1001 members" (GzipDecode.decompress (repeatBytes one (GzipDecode.maxMembers + 1)))
-    "too many concatenated members"
+  for n in [1000, 1001, 5000] do
+    expectOk s!"{n} members" (GzipDecode.decompress (repeatBytes one n))
+      (repeatBytes (ByteArray.mk #[7]) n)
+  -- The stored-block member with payload "123456789" and its published CRC, 1001 times
+  let m := ByteArray.mk #[0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff,
+    1, 9, 0, 0xf6, 0xff, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39,
+    0x26, 0x39, 0xf4, 0xcb, 9, 0, 0, 0]
+  expectOk "1001 foreign members" (GzipDecode.decompress (repeatBytes m 1001))
+    (repeatBytes "123456789".toUTF8 1001)
   expectOk "two members" (GzipDecode.decompress (gz ++ gz)) (data ++ data)
 
   -- Trailing data that is not a gzip member is ignored, whatever its length
@@ -121,6 +126,18 @@ def tests : IO Unit := do
     "Adler32 mismatch"
   expectError "zlib FDICT" (ZlibDecode.decompress ((zl.set! 1 0xBB))) "preset dictionaries"
 
+  -- Format selection round trips, raw DEFLATE included
+  for d in inputs do
+    for level in [0, 1, 6, 9] do
+      expectOk s!"auto raw size {d.size} level {level}"
+        (decompressAuto (compressAuto d .rawDeflate level)) d
+      expectOk s!"InflateBuf size {d.size} level {level}"
+        (InflateBuf.inflate (Deflate.deflateRaw d level)) d
+  expectError "InflateBuf limit" (InflateBuf.inflate (Deflate.deflateRaw data 6) (data.size - 1))
+    "exceeds maximum size"
+  -- Adler-32 past the modulus (300 x FF), zlib's value
+  unless Adler32.Native.adler32 1 (repeatBytes (ByteArray.mk #[0xFF]) 300) == 0xB90F2AE4 do
+    throw (IO.userError "adler32 wrap check value")
   -- Published checksum values
   unless Crc32.Native.crc32 0 "123456789".toUTF8 == 0xCBF43926 do
     throw (IO.userError "crc32 check value")

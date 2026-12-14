@@ -3,6 +3,7 @@ import PROOF.ZipProofs.CompiledCode
 import PROOF.ZipProofs.CompressedOutput
 import PROOF.ZipProofs.Decoding
 import PROOF.ZipProofs.FastDecoders
+import PROOF.ZipProofs.FormatSelection
 import PROOF.ZipProofs.GzipFormat
 import PROOF.ZipProofs.HuffmanCodes
 import PROOF.ZipProofs.OutputBound

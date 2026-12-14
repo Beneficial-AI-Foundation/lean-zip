@@ -15,6 +15,9 @@ namespace ZipSpec
 For any data and any compression level, the library's zlib unpacker (ZlibDecode.decompress, the one
 it ships) turns the zlib file that its zlib compressor (ZlibEncode.compress) makes back into exactly
 the original data, provided the unpacker's size limit is at least the size of the data.
+
+RFC reference: RFC 1950 section 2.2 (the zlib data format) and section 2.3 (a compliant compressor
+must produce correct CMF, FLG and ADLER32, and a compliant decompressor must check them).
 -/
 def zlib_roundtrip : Prop :=
   ∀ (data : ByteArray) (level : UInt8) (maxOutputSize : Nat), data.size ≤ maxOutputSize →
@@ -23,9 +26,13 @@ def zlib_roundtrip : Prop :=
 
 /--PRIMARY SPEC
 For any data and any compression level, the library's gzip unpacker (GzipDecode.decompress, the one
-it ships, with its support for several members and optional header fields) turns the gzip file that
-its gzip compressor (GzipEncode.compress) makes back into exactly the original data, provided the
-unpacker's size limit is at least the size of the data.
+it ships) turns the gzip file that its gzip compressor (GzipEncode.compress) makes back into exactly
+the original data, provided the unpacker's size limit is at least the size of the data. Such a file
+has a single member and no optional header fields, so this spec does not cover how the unpacker
+handles several members or optional fields.
+
+RFC reference: RFC 1952 section 2.3 (member format) and section 2.3.1.2 (what a compliant compressor
+must write and a compliant decompressor must check).
 -/
 def gzip_roundtrip : Prop :=
   ∀ (data : ByteArray) (level : UInt8) (maxOutputSize : Nat), data.size ≤ maxOutputSize →
@@ -33,12 +40,18 @@ def gzip_roundtrip : Prop :=
       = .ok data
 
 /--PRIMARY SPEC
-For any data and any compression level, the library's DEFLATE decompressor (Inflate.inflate, the one
-it ships) turns the output of its DEFLATE compressor (deflateRaw) back into exactly the original
-data, provided the decompressor's size limit is at least the size of the data.
+For any data, any compression level and any size hint, the library's DEFLATE decompressor
+Inflate.inflate (the production decoder, which decompressAuto uses for raw input) turns the output
+of its DEFLATE compressor (deflateRaw) back into exactly the original data, provided the
+decompressor's size limit is at least the size of the data.
+
+RFC reference: RFC 1951 section 1.1 (the format is lossless) and section 1.4 (a compliant compressor
+produces conforming data, and a compliant decompressor decompresses any conforming data).
 -/
 def deflate_roundtrip : Prop :=
-  ∀ (data : ByteArray) (level : UInt8) (maxOutputSize : Nat), data.size ≤ maxOutputSize →
-    Zip.Native.Inflate.inflate (Zip.Native.Deflate.deflateRaw data level) maxOutputSize = .ok data
+  ∀ (data : ByteArray) (level : UInt8) (maxOutputSize sizeHint : Nat),
+    data.size ≤ maxOutputSize →
+      Zip.Native.Inflate.inflate (Zip.Native.Deflate.deflateRaw data level) maxOutputSize sizeHint
+        = .ok data
 
 end ZipSpec

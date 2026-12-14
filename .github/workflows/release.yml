@@ -49,7 +49,7 @@ jobs:
       # not exist on Windows, so it does not compile there. leanzip never creates symlinks; on
       # Windows that one helper is replaced by a stub that reports "not supported".
       - name: Fetch the Lake dependencies
-        run: lake env cmd /c "exit 0"
+        run: lake env git --version
 
       - name: Make lean-zip-common's C file compile on Windows
         run: |

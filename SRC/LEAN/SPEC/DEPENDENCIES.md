@@ -18,7 +18,7 @@ the proof of `B`, directly or through helper lemmas. PRIMARY = used by no other 
 | `gzip_roundtrip` | PRIMARY | `gzip_header_bytes`, `gzip_trailer_crc32`, `gzip_trailer_isize`, `huffman_prefix_free` | — | `Zip.Native.gzip_decompress_compress`, `Zip.Native.decompressAuto_compressAuto_gzip` |
 | `gzip_trailer_crc32` | SECONDARY | — | `gzip_roundtrip` | `Zip.Native.GzipEncode.compress_crc32` |
 | `gzip_trailer_isize` | SECONDARY | — | `gzip_roundtrip` | `Zip.Native.GzipEncode.compress_isize` |
-| `gzip_unpack_exact` | PRIMARY | `huffman_prefix_free` | — | `Zip.Native.GzipDecode.decompressMember_ok_iff`, `Zip.Native.GzipDecode.decompress_single_ok_iff` |
+| `gzip_unpack_exact` | PRIMARY | `huffman_prefix_free` | — | `Zip.Native.GzipDecode.decompressMember_ok_iff`, `Zip.Native.GzipDecode.decompress_ok_first_member`, `Zip.Native.GzipDecode.decompress_single_ok_iff'` |
 | `huffman_prefix_free` | SECONDARY | — | `deflate_output_is_one_valid_stream`, `deflate_roundtrip`, `gzip_roundtrip`, `gzip_unpack_exact`, `inflateBuf_matches_reference`, `inflate_follows_deflate_standard`, `inflate_matches_reference`, `zlib_roundtrip` | `Huffman.Spec.canonical_prefix_free` |
 | `inflateBuf_matches_reference` | PRIMARY | `huffman_prefix_free`, `inflate_matches_reference` | — | `Zip.Native.InflateBuf.inflate_eq`, `Zip.Native.Inflate.inflateReference_decodesTo`, `Zip.Native.Inflate.inflateReference_ok_iff_decodesTo`, `Zip.Native.InflateBuf.inflate_size_le` |
 | `inflate_follows_deflate_standard` | PRIMARY | `huffman_prefix_free`, `inflate_matches_reference` | — | `Zip.Native.Inflate.decodesTo_of_inflate_ok`, `Zip.Native.Inflate.inflate_ok_iff_decodesTo_hint`, `Zip.Native.Inflate.inflate_of_isValidStreamFor_hint` |

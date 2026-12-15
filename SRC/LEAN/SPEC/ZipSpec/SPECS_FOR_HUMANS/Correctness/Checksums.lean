@@ -49,8 +49,10 @@ The Adler-32 the library puts in zlib files is the standard Adler-32 of the data
 writes ends with that Adler-32, most significant byte first. The standard Adler-32 here is its
 definition; the library's adler32 starting from 1 equals it, and the definition gives the published
 value 11E60398 (hexadecimal) for the text "Wikipedia" and B90F2AE4 for 300 bytes of value FF (a case
-where both running sums pass the modulus 65521). The library's Adler-32 processes the data exactly
-as the definition does, for every starting state and every input. Computing it in two pieces (the
+where both running sums pass the modulus 65521). The library's Adler-32 is written with the
+definition's own per-byte step, so the two statements that it equals the definition (for every
+starting state and every input) say little more than that; the published values and the two rules
+below are the parts with content. Computing it in two pieces (the
 first part, then continuing from its result over the second part) gives the same checksum as
 computing it over all the data at once. And combining the Adler-32 checksums of two pieces with
 adler32_combine (zlib's formula, which also needs the length of the second piece) gives the Adler-32

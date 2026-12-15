@@ -18,9 +18,12 @@ model decodes the input to that output, provided that output fits under its size
 ordinary DEFLATE decompressors, both ignore unused data after the last block. And every input that
 is exactly one valid DEFLATE stream (apart from unused padding bits in its last byte) is
 decompressed successfully, to the output the model gives, provided that output fits under the size
-limit. The model, and so the decompressor, also accepts some streams that zlib rejects: incomplete
-Huffman codes, dynamic headers declaring 287 or 288 literal/length codes (RFC 1951 section 3.2.7
-gives the range 257 to 286), and dynamic headers declaring 31 or 32 distance codes.
+limit. The model is a transcription of RFC 1951 into Lean, written by hand; that it matches the RFC
+is checked by reading and by tests, not by a proof. Tests against zlib show the model, and so the
+decompressor, also accepts some streams that zlib rejects: incomplete Huffman codes, dynamic headers
+declaring 287 or 288 literal/length codes (RFC 1951 section 3.2.7 gives the range 257 to 286), and
+dynamic headers declaring 31 or 32 distance codes. This list comes from those tests and is not part
+of the statement.
 
 Trust: besides Lean's kernel and its three standard axioms, this proof relies on 2 bv_decide axioms
 (bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with

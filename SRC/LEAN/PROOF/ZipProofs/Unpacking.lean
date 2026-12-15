@@ -15,7 +15,9 @@ theorem zlib_unpack_exact : ZipSpec.zlib_unpack_exact :=
   @Zip.Native.ZlibDecode.decompress_ok_iff
 
 theorem gzip_unpack_exact : ZipSpec.gzip_unpack_exact :=
-  And.intro @Zip.Native.GzipDecode.decompressMember_ok_iff
-    @Zip.Native.GzipDecode.decompress_single_ok_iff
+  ⟨@Zip.Native.GzipDecode.decompressMember_ok_iff,
+    @Zip.Native.GzipDecode.decompress_ok_first_member,
+    fun data maxOutputSize out result start endPos =>
+      Zip.Native.GzipDecode.decompress_single_ok_iff' data maxOutputSize out result start endPos⟩
 
 end ZipProofs

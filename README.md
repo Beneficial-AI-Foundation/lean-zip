@@ -186,7 +186,9 @@ specification (the CRC-32 proof uses `bv_decide`, see above).
 
 It is a terminal program with no window. The released downloads are built by VeriLib from a
 tagged commit, using the recipe in [`veriapps-build.toml`](veriapps-build.toml), and listed on
-VeriApps; they are not stored in this repository and there are no GitHub Releases.
+VeriApps. There are no GitHub Releases. The Apple silicon Mac build is also stored in this
+repository: **[leanzip for Mac — Apple silicon](RELEASES/leanzip-macos-arm64.zip)** (checksum
+and build commit in [`RELEASES/`](RELEASES/)).
 
 | Platform | Release script | Output |
 |---|---|---|

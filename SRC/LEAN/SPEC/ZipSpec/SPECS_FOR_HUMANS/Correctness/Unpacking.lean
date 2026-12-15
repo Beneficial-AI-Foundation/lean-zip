@@ -42,17 +42,21 @@ def zlib_unpack_exact : Prop :=
             (data[endPos + 2]!.toUInt32 <<< 8) ||| data[endPos + 3]!.toUInt32
 
 /--PRIMARY SPEC
-For any input, the library's gzip unpacker decodes one member (GzipDecode.decompressMember) to a
-given output exactly when the member's header parses, the library's DEFLATE decoder started right
-after the header returns that output, at least eight bytes follow the DEFLATE stream, the first four
-of them (least significant byte first) are the CRC-32 of the output, and the next four are the
-length of the output (the remainder after dividing by 2^32); the member then ends right after those
-eight bytes. And for a gzip file with a single member (the input starts with the bytes 1F 8B, its
-header parses, the DEFLATE decoder returns some output, and what follows the eight trailer bytes is
-the end of the input or does not start with 1F 8B), the unpacker GzipDecode.decompress returns that
-output exactly when the eight trailer bytes are present and hold the CRC-32 and the length of the
-output. So a single-member gzip file with a wrong CRC-32 or a wrong length field is rejected. This
-spec does not describe files with several members beyond what the first part says about each member.
+This spec has three parts. First, for any input, the library's gzip unpacker decodes one member
+(GzipDecode.decompressMember) to a given output exactly when the member's header parses, the
+library's DEFLATE decoder started right after the header returns that output, at least eight bytes
+follow the DEFLATE stream, the first four of them (least significant byte first) are the CRC-32 of
+the output, and the next four are the length of the output (the remainder after dividing by 2^32);
+the member then ends right after those eight bytes. Parsing a member's header does not look at its
+two signature bytes; the whole-file unpacker checks those before each member. Second, whatever file
+the unpacker GzipDecode.decompress accepts starts with the bytes 1F 8B and has a first member that
+decodes in the sense of the first part, so a file whose first member has a bad header, a DEFLATE
+stream that does not decode, a wrong CRC-32 or a wrong length field makes it return an error. Third,
+for a gzip file with a single member (the input starts with 1F 8B, its header parses, the DEFLATE
+decoder returns some output, and what follows the eight trailer bytes is the end of the input or
+does not start with 1F 8B), the unpacker returns a result exactly when the eight trailer bytes are
+present and hold the CRC-32 and the length of that output, and the result is then that output and
+nothing else. This spec does not describe files with several members beyond the first two parts.
 
 Trust: besides Lean's kernel and its three standard axioms, this proof relies on 59 bv_decide axioms
 (bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
@@ -71,13 +75,18 @@ def gzip_unpack_exact : Prop :=
         Crc32.Native.crc32 0 out = Binary.readUInt32LE data endPos ∧
         out.size.toUInt32 = Binary.readUInt32LE data (endPos + 4) ∧
         next = endPos + 8) ∧
-  (∀ (data : ByteArray) (maxOutputSize : Nat) (out : ByteArray) (start endPos : Nat),
+  (∀ (data : ByteArray) (maxOutputSize : Nat) (result : ByteArray),
+    Zip.Native.GzipDecode.decompress data maxOutputSize = .ok result →
+      Zip.Native.GzipDecode.hasMagic data 0 = true ∧
+      ∃ out next, Zip.Native.GzipDecode.decompressMember data 0 maxOutputSize true
+        = .ok (out, next)) ∧
+  (∀ (data : ByteArray) (maxOutputSize : Nat) (out result : ByteArray) (start endPos : Nat),
     Zip.Native.GzipDecode.hasMagic data 0 = true →
     Zip.Native.GzipDecode.parseHeader data 0 = .ok start →
     Zip.Native.Inflate.inflateRaw data start maxOutputSize = .ok (out, endPos) →
     (data.size ≤ endPos + 8 ∨ Zip.Native.GzipDecode.hasMagic data (endPos + 8) = false) →
-      (Zip.Native.GzipDecode.decompress data maxOutputSize = .ok out ↔
-        endPos + 8 ≤ data.size ∧
+      (Zip.Native.GzipDecode.decompress data maxOutputSize = .ok result ↔
+        result = out ∧ endPos + 8 ≤ data.size ∧
         Crc32.Native.crc32 0 out = Binary.readUInt32LE data endPos ∧
         out.size.toUInt32 = Binary.readUInt32LE data (endPos + 4)))
 

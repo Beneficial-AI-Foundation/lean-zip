@@ -256,6 +256,79 @@ theorem decompress_single_ok_iff (data : ByteArray) (maxOutputSize : Nat) (out :
       · simp [hge, hres, h8, hc, hs]
       · simp [hge, hl, hres, h8, hc, hs]
 
+/-- Like `decompress_single_ok_iff`, for every candidate output: on a single-member
+    file the only output `decompress` can return is the DEFLATE decoder's, and only
+    when the trailer matches. So a wrong CRC-32 or ISIZE makes it return an error. -/
+theorem decompress_single_ok_iff' (data : ByteArray) (maxOutputSize : Nat) (out out' : ByteArray)
+    (start endPos : Nat)
+    (hmagic : hasMagic data 0 = true)
+    (hph : parseHeader data 0 = .ok start)
+    (hraw : Inflate.inflateRaw data start maxOutputSize = .ok (out, endPos))
+    (hlast : data.size ≤ endPos + 8 ∨ hasMagic data (endPos + 8) = false) :
+    decompress data maxOutputSize = .ok out' ↔
+      out' = out ∧ endPos + 8 ≤ data.size ∧
+      Crc32.Native.crc32 0 out = Binary.readUInt32LE data endPos ∧
+      out.size.toUInt32 = Binary.readUInt32LE data (endPos + 4) := by
+  have h10 := parseHeader_ge data 0 start hph
+  have hosz : out.size ≤ maxOutputSize := Inflate.inflateRaw_size_le _ _ _ _ _ hraw
+  obtain ⟨n, hn⟩ : ∃ n, data.size = n + 1 := ⟨data.size - 1, by omega⟩
+  have hmem := decompressMember_ok_iff data 0 maxOutputSize true
+  rw [decompress]
+  simp only [show ¬ data.size < 10 by omega, ↓reduceIte]
+  have hloop : decompressLoop data maxOutputSize data.size 0 .empty true
+      = decompressLoop data maxOutputSize (n + 1) 0 .empty true := by rw [hn]
+  rw [hloop, decompressLoop]
+  simp only [show ¬ (0 ≥ data.size) by omega, hmagic, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+    bind, Except.bind, ByteArray.size_empty, Nat.sub_zero]
+  cases hm : decompressMember data 0 maxOutputSize true with
+  | error e =>
+    simp only []
+    constructor
+    · intro h; contradiction
+    · rintro ⟨-, h8, hc, hs⟩
+      have := (hmem out (endPos + 8)).mpr ⟨start, endPos, hph, hraw, h8, hc, hs, rfl⟩
+      rw [hm] at this; contradiction
+  | ok r =>
+    obtain ⟨o, nx⟩ := r
+    obtain ⟨start', endPos', hph', hraw', h8, hc, hs, rfl⟩ := (hmem o nx).mp hm
+    rw [hph] at hph'; injection hph' with hph'; subst hph'
+    rw [hraw] at hraw'; injection hraw' with hraw'; injection hraw' with ho he; subst ho; subst he
+    have hsz : ¬ (ByteArray.empty ++ out).size > maxOutputSize := by
+      simp only [ByteArray.size_append, ByteArray.size_empty]; omega
+    simp only [hsz, ↓reduceIte]
+    rw [decompressLoop.eq_def]
+    have hres : (ByteArray.empty ++ out) = out := ByteArray.empty_append
+    rcases hlast with hl | hl
+    · simp [show endPos + 8 ≥ data.size by omega, hres, h8, hc, hs, eq_comm]
+    · by_cases hge : endPos + 8 ≥ data.size
+      · simp [hge, hres, h8, hc, hs, eq_comm]
+      · simp [hge, hl, hres, h8, hc, hs, eq_comm]
+
+/-- Whatever `decompress` accepts starts with the gzip signature and has a first
+    member that `decompressMember` accepts. -/
+theorem decompress_ok_first_member (data : ByteArray) (maxOutputSize : Nat) (out : ByteArray)
+    (h : decompress data maxOutputSize = .ok out) :
+    hasMagic data 0 = true ∧
+      ∃ o next, decompressMember data 0 maxOutputSize true = .ok (o, next) := by
+  rw [decompress] at h
+  by_cases hsz : data.size < 10
+  · simp [hsz] at h
+  simp only [hsz, ↓reduceIte] at h
+  obtain ⟨n, hn⟩ : ∃ n, data.size = n + 1 := ⟨data.size - 1, by omega⟩
+  have hloop : decompressLoop data maxOutputSize data.size 0 .empty true
+      = decompressLoop data maxOutputSize (n + 1) 0 .empty true := by rw [hn]
+  rw [hloop, decompressLoop] at h
+  simp only [show ¬ (0 ≥ data.size) by omega, ↓reduceIte] at h
+  cases hmagic : hasMagic data 0 with
+  | false => simp [hmagic] at h
+  | true =>
+    refine ⟨rfl, ?_⟩
+    simp only [hmagic, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind, Except.bind,
+      ByteArray.size_empty, Nat.sub_zero] at h
+    cases hm : decompressMember data 0 maxOutputSize true with
+    | error e => rw [hm] at h; contradiction
+    | ok r => exact ⟨r.1, r.2, rfl⟩
+
 end GzipDecode
 
 /-- **Round trip through auto-detection, gzip.** Proved from the definitions of

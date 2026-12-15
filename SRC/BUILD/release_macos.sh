@@ -67,6 +67,12 @@ export MACOSX_DEPLOYMENT_TARGET=14.0
 export ZERO_AR_DATE=1  # ar/libtool/ld: no timestamps in archives or debug maps
 unset CFLAGS CPPFLAGS LDFLAGS CC CXX LEAN_PATH LEAN_SYSROOT
 JOBS=$(sysctl -n hw.ncpu)
+# The proof check runs one Lean process per job and the largest modules need several GB each:
+# allow one job per 4 GB of memory, so a small machine does not start swapping.
+MEM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+CHECK_JOBS=$(( MEM_GB / 4 ))
+[ "$CHECK_JOBS" -ge 1 ] || CHECK_JOBS=1
+[ "$CHECK_JOBS" -le "$JOBS" ] || CHECK_JOBS=$JOBS
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/leanzip-release.XXXXXX")
 WORK=$(cd "$WORK" && pwd -P)
@@ -115,7 +121,7 @@ export LEANZIP_ZIPCOMMON="$WORK/src/zipCommon"
 
 step "Proof check (must reproduce verification.json)"
 cp verification.json "$WORK/recorded.json"
-python3 SRC/BUILD/check_proofs.py --jobs "$JOBS"
+python3 SRC/BUILD/check_proofs.py --jobs "$CHECK_JOBS"
 cmp "$WORK/recorded.json" verification.json
 
 step "leanzip (self-test, ad-hoc signature) and $OUTPUT"

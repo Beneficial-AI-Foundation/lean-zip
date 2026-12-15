@@ -112,6 +112,20 @@ theorem compress_eq (data : ByteArray) (level : UInt8) :
   unfold compress
   repeat (first | exact ⟨_, _, rfl, rfl, rfl⟩ | split)
 
+/-- `Binary.readUInt32BE_bytes` of lean-zip-common with a kernel-checked proof
+    (the library's own proof goes through `bv_decide`). -/
+private theorem readUInt32BE_bytes (v : UInt32) :
+    let b := ByteArray.mk #[
+      ((v >>> 24) &&& 0xFF).toUInt8, ((v >>> 16) &&& 0xFF).toUInt8,
+      ((v >>> 8) &&& 0xFF).toUInt8, (v &&& 0xFF).toUInt8]
+    (b[0]!.toUInt32 <<< 24) ||| (b[1]!.toUInt32 <<< 16) |||
+    (b[2]!.toUInt32 <<< 8) ||| b[3]!.toUInt32 = v := by
+  show (((v >>> 24) &&& 0xFF).toUInt8.toUInt32 <<< 24) |||
+    (((v >>> 16) &&& 0xFF).toUInt8.toUInt32 <<< 16) |||
+    (((v >>> 8) &&& 0xFF).toUInt8.toUInt32 <<< 8) ||| (v &&& 0xFF).toUInt8.toUInt32 = v
+  apply UInt32.eq_of_bits
+  simp [Nat.forall_lt_succ_right, -UInt32.toUInt32_toUInt8]
+
 private theorem compress_trailer (data : ByteArray) (level : UInt8) :
     ∃ (header trailer : ByteArray),
       header.size = 2 ∧ trailer.size = 4 ∧
@@ -120,7 +134,7 @@ private theorem compress_trailer (data : ByteArray) (level : UInt8) :
        trailer[2]!.toUInt32 <<< 8 ||| trailer[3]!.toUInt32) =
       Adler32.Native.adler32 1 data := by
   unfold compress
-  repeat (first | exact ⟨_, _, rfl, rfl, rfl, Binary.readUInt32BE_bytes _⟩ | split)
+  repeat (first | exact ⟨_, _, rfl, rfl, rfl, readUInt32BE_bytes _⟩ | split)
 
 /-- Adler32 trailer match: reading 4 bytes big-endian at endPos gives `adler32 1 data`. -/
 theorem compress_adler32 (data : ByteArray) (level : UInt8) :

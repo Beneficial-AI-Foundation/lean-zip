@@ -19,12 +19,12 @@ The project's own conventions (build, proofs, specifications, tests, commits) ar
   description, Lean name), ordered Security, Privacy, Stability, Correctness. The docstrings and
   specs.csv say the same thing. Regenerate it whenever specs change.
 - Never weaken a statement to make it provable; never describe a guarantee as proved without a
-  checked proof; no sorry/admit. Axioms: propext, Classical.choice, Quot.sound, and the axioms
-  that `bv_decide` records (`<lemma>._native.bv_decide.ax_<n>`), which the project accepts as
-  trusted. No other axiom (so no `native_decide`, no hand-written `axiom`). Every PRIMARY
-  description states, in a sentence starting "Trust:", how many bv_decide axioms its proof
-  relies on (this is what the certificate shows); verification.json lists each one.
-  `SRC/BUILD/check_proofs.py` fails if a count is wrong.
+  checked proof; no sorry/admit. Axioms: only propext, Classical.choice and Quot.sound. So no
+  `native_decide`, no `bv_decide` (it records an axiom for a result checked by compiled code,
+  which VeriLib's Challenge certificate refuses) and no hand-written `axiom`. Bit-vector facts:
+  compare the bits (`UInt32.eq_of_bits` and its siblings in Zip/Native/Wide.lean) or go through
+  `toNat` and `omega`. Every PRIMARY description says so in a sentence starting "Trust:" (this is
+  what the certificate shows). `SRC/BUILD/check_proofs.py` fails on any other axiom.
 - Each PRIMARY description ends with "RFC reference:", naming the item of RFC 1950, 1951 or
   1952 it relates to (or saying that no RFC item states it).
 - veriapps-build.toml builds offline from pinned inputs only (name, version, file, sha256); no

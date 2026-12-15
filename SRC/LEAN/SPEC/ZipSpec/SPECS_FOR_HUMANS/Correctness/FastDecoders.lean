@@ -21,9 +21,7 @@ exactly when the model decodes the input to that output, provided that output fi
 limit. And whatever the input, when InflateBuf.inflate succeeds its output is never larger than the
 size limit it was given.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 2 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1951 section 3.2.3 (the decoding algorithm for a block) and section 1.4 (a
 compliant decompressor decompresses any conforming data), both through the reference decompressor.

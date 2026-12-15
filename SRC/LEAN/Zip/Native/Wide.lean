@@ -168,7 +168,7 @@ def UInt64.ctz (x : UInt64) : UInt64 := ⟨BitVec.ctz x.toBitVec⟩
     compiled fallback when the C symbol is unavailable (the interpreter, or a
     platform without the shim), so the fallback runs within ~1% of `tzcnt`, not
     the ~64× slower `BitVec.ctz`. Nested-`if` form (no `do`-notation) so
-    `bv_decide` reduces it cleanly. -/
+    the equality proof can split on each test. -/
 @[extern "lean_zip_ctz64"]
 def UInt64.ctzFast (x : UInt64) : UInt64 :=
   if x == 0 then 64 else
@@ -185,6 +185,82 @@ def UInt64.ctzFast (x : UInt64) : UInt64 :=
     let s0 : UInt64 := if x1 &&& 0x1 == 0 then 1 else 0
     s5 + s4 + s3 + s2 + s1 + s0
 
+/-! ## Bit-by-bit equality of machine words
+
+Two words are equal when their bits are. With `Nat.forall_lt_succ_right`, `simp` turns the
+bounded `∀` into one concrete goal per bit and evaluates every shift, mask and conversion on
+it, so the packing lemmas of the library are checked by Lean's kernel alone. -/
+
+theorem UInt8.eq_of_bits {a b : UInt8}
+    (h : ∀ i, i < 8 → a.toBitVec.getLsbD i = b.toBitVec.getLsbD i) : a = b :=
+  UInt8.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq h)
+
+theorem UInt16.eq_of_bits {a b : UInt16}
+    (h : ∀ i, i < 16 → a.toBitVec.getLsbD i = b.toBitVec.getLsbD i) : a = b :=
+  UInt16.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq h)
+
+theorem UInt32.eq_of_bits {a b : UInt32}
+    (h : ∀ i, i < 32 → a.toBitVec.getLsbD i = b.toBitVec.getLsbD i) : a = b :=
+  UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq h)
+
+theorem UInt64.eq_of_bits {a b : UInt64}
+    (h : ∀ i, i < 64 → a.toBitVec.getLsbD i = b.toBitVec.getLsbD i) : a = b :=
+  UInt64.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq h)
+
+/-- A word below `2 ^ n` has no bit set at position `n` or above. -/
+theorem UInt32.getElem_toBitVec_of_lt {x : UInt32} {n : Nat} (h : x.toNat < 2 ^ n)
+    (i : Nat) (hn : n ≤ i) (hi : i < 32) : x.toBitVec[i] = false := by
+  rw [← BitVec.getLsbD_eq_getElem, ← BitVec.testBit_toNat]
+  exact Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) hn))
+
+/-- A masked word is below every bound its mask is below. -/
+theorem UInt32.and_lt_of_lt {x m b : UInt32} (h : m < b) : x &&& m < b := by
+  rw [UInt32.lt_iff_toNat_lt] at h ⊢
+  rw [UInt32.toNat_and]
+  exact Nat.lt_of_le_of_lt Nat.and_le_right h
+
+theorem UInt64.and_lt_of_lt {x m b : UInt64} (h : m < b) : x &&& m < b := by
+  rw [UInt64.lt_iff_toNat_lt] at h ⊢
+  rw [UInt64.toNat_and]
+  exact Nat.lt_of_le_of_lt Nat.and_le_right h
+
+/-- A word whose low `r` bits are zero and whose bit `r` is set has `r` trailing zeros. -/
+private theorem UInt64.ctz_eq_of_toNat {x r : UInt64}
+    (hlow : x.toNat % 2 ^ r.toNat = 0) (hbit : x.toNat / 2 ^ r.toNat % 2 = 1) :
+    UInt64.ctz x = r := by
+  generalize hr : r.toNat = k at hlow hbit
+  have hkbit : x.toBitVec.getLsbD k = true := by
+    rw [← BitVec.testBit_toNat, Nat.testBit_eq_decide_div_mod_eq]
+    exact decide_eq_true hbit
+  have hne : x.toBitVec ≠ 0#64 := by
+    intro h
+    rw [h] at hkbit
+    simp at hkbit
+  have hctz := BitVec.getLsbD_true_ctz_of_ne_zero hne
+  have hle : x.toBitVec.ctz.toNat ≤ k := by
+    refine Nat.le_of_not_lt fun hlt => ?_
+    rw [BitVec.getLsbD_false_of_lt_ctz hlt] at hkbit
+    exact Bool.false_ne_true hkbit
+  have hge : k ≤ x.toBitVec.ctz.toNat := by
+    refine Nat.le_of_not_lt fun hlt => ?_
+    rw [← BitVec.testBit_toNat] at hctz
+    have hmod : (x.toNat % 2 ^ k).testBit x.toBitVec.ctz.toNat = true := by
+      rw [Nat.testBit_mod_two_pow]
+      simp only [hlt, decide_true, Bool.true_and]
+      exact hctz
+    rw [hlow, Nat.zero_testBit] at hmod
+    exact Bool.false_ne_true hmod
+  apply UInt64.toNat_inj.mp
+  rw [hr]
+  exact Nat.le_antisymm hle hge
+
+
+/-- Testing a word against a low mask is testing its value modulo a power of two. -/
+private theorem UInt64.and_mask_beq_zero {m : UInt64} {n : Nat} (hm : m.toNat = 2 ^ n - 1) (y : UInt64) :
+    (y &&& m == 0) = decide (y.toNat % 2 ^ n = 0) := by
+  rw [← Nat.and_two_pow_sub_one_eq_mod, ← hm, ← UInt64.toNat_and, Bool.eq_iff_iff, beq_iff_eq,
+    decide_eq_true_iff, ← UInt64.toNat_inj, UInt64.toNat_zero]
+
 /-- `UInt64.ctz` (the `BitVec.ctz` spec) computes exactly `UInt64.ctzFast` (the
     fast binary search). Registered `@[csimp]`, so every compiled call to
     `UInt64.ctz` is replaced by `UInt64.ctzFast` — which is `@[extern]`, hence the
@@ -192,5 +268,23 @@ def UInt64.ctzFast (x : UInt64) : UInt64 :=
     the fast pure-Lean search. -/
 @[csimp] theorem UInt64.ctz_eq_ctzFast : UInt64.ctz = UInt64.ctzFast := by
   funext x
-  unfold UInt64.ctz UInt64.ctzFast
-  bv_decide
+  unfold UInt64.ctzFast
+  split
+  · rename_i h; rw [beq_iff_eq.mp h]
+    apply UInt64.toBitVec_inj.1
+    simp only [UInt64.ctz, UInt64.toBitVec_ofNat]
+    exact BitVec.clz_eq_iff_eq_zero.mpr (BitVec.reverse_eq_zero_iff.mpr rfl)
+  · rename_i h
+    have hne : x.toNat ≠ 0 := fun h0 => h (beq_iff_eq.mpr (UInt64.toNat_inj.mp h0))
+    have hlt := x.toNat_lt
+    simp only [UInt64.and_mask_beq_zero (m := 0xFFFFFFFF) (n := 32) (by decide),
+      UInt64.and_mask_beq_zero (m := 0xFFFF) (n := 16) (by decide),
+      UInt64.and_mask_beq_zero (m := 0xFF) (n := 8) (by decide),
+      UInt64.and_mask_beq_zero (m := 0xF) (n := 4) (by decide),
+      UInt64.and_mask_beq_zero (m := 0x3) (n := 2) (by decide),
+      UInt64.and_mask_beq_zero (m := 0x1) (n := 1) (by decide), decide_eq_true_eq]
+    repeat' split
+    all_goals
+      rename_i h5 h4 h3 h2 h1 h0
+      simp [Nat.shiftRight_eq_div_pow] at h5 h4 h3 h2 h1 h0
+      refine UInt64.ctz_eq_of_toNat ?_ ?_ <;> simp <;> omega

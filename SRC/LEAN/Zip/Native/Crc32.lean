@@ -35,6 +35,19 @@ private theorem UInt32_ofNat_UInt8_toNat (byte : UInt8) :
        UInt32.ofBitVec (byte.toBitVec.setWidth 32)
   congr 1; exact BitVec.ofNat_toNat 32 byte.toBitVec
 
+/-- A word with a clear low bit passes through `crcBit` as a plain shift. -/
+private theorem crcBit_xor_of_even {h : UInt32} (v : UInt32) (hh : h.toBitVec[0] = false) :
+    Spec.crcBit (h ^^^ v) = (h >>> 1) ^^^ Spec.crcBit v := by
+  have hbit : (h ^^^ v) &&& 1 = v &&& 1 :=
+    UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq (by simp [Nat.forall_lt_succ_right, hh]))
+  have hshift : (h ^^^ v) >>> 1 = (h >>> 1) ^^^ (v >>> 1) :=
+    UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq (by simp))
+  unfold Spec.crcBit
+  rw [hbit, hshift]
+  split
+  · rw [UInt32.xor_assoc]
+  · rfl
+
 /-- 8-fold `crcBit` splits: the high 24 bits shift right and XOR separately
     from the low 8 bits that go through the polynomial reduction. -/
 private theorem crcBits8_split (v : UInt32) :
@@ -42,7 +55,14 @@ private theorem crcBits8_split (v : UInt32) :
       (Spec.crcBit (Spec.crcBit (Spec.crcBit (Spec.crcBit v))))))) =
     (v >>> 8) ^^^ Spec.crcBit (Spec.crcBit (Spec.crcBit (Spec.crcBit
       (Spec.crcBit (Spec.crcBit (Spec.crcBit (Spec.crcBit (v &&& 0xFF)))))))) := by
-  simp only [Spec.crcBit, Spec.POLY]; bv_decide
+  have hsplit : v = (v &&& 0xFFFFFF00) ^^^ (v &&& 0xFF) :=
+    UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq (by simp [Nat.forall_lt_succ_right]))
+  have hhigh : v >>> 8 =
+      (v &&& 0xFFFFFF00) >>> 1 >>> 1 >>> 1 >>> 1 >>> 1 >>> 1 >>> 1 >>> 1 :=
+    UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq (by simp [Nat.forall_lt_succ_right]))
+  rw [hhigh]
+  conv => lhs; rw [hsplit]
+  iterate 8 rw [crcBit_xor_of_even _ (by simp)]
 
 /-- XOR with a zero-extended byte doesn't affect bits 8–31 after right shift. -/
 private theorem xor_byte_shr8 (crc : UInt32) (byte : UInt8) :
@@ -50,7 +70,9 @@ private theorem xor_byte_shr8 (crc : UInt32) (byte : UInt8) :
   rw [UInt32_ofNat_UInt8_toNat]
   show UInt32.ofBitVec ((crc.toBitVec ^^^ byte.toBitVec.setWidth 32) >>> 8) =
        UInt32.ofBitVec (crc.toBitVec >>> 8)
-  congr 1; bv_decide
+  congr 1
+  apply BitVec.eq_of_getLsbD_eq
+  simp
 
 private theorem and_0xFF_toNat_lt (x : UInt32) : (x &&& 0xFF).toNat < 256 := by
   show (x.toBitVec &&& (255 : BitVec 32)).toNat < 256
@@ -87,7 +109,10 @@ ends up at `0`). -/
 @[simp] theorem crc32_empty (init : UInt32) :
     crc32 init ByteArray.empty = init := by
   simp only [crc32, updateBytes, ByteArray.data_empty, Array.foldl_empty]
-  bv_decide
+  split
+  · rename_i h
+    rw [beq_iff_eq.mp h, UInt32.xor_self]
+  · rw [UInt32.xor_assoc, UInt32.xor_self, UInt32.xor_zero]
 
 /-- Closed form for the CRC-32 of a single byte starting from the
 default `init = 0` (which the `crc32` wrapper rewrites to the internal
@@ -129,7 +154,11 @@ theorem crc32_append (init : UInt32) (a b : ByteArray) :
     crc32 init (a ++ b) = crc32 (crc32 init a) b := by
   have raw_eq : ∀ x : UInt32,
       (if x == 0 then (0xFFFFFFFF : UInt32) else x ^^^ 0xFFFFFFFF) = x ^^^ 0xFFFFFFFF := by
-    bv_decide
+    intro x
+    split
+    · rename_i h
+      rw [beq_iff_eq.mp h, UInt32.zero_xor]
+    · rfl
   simp only [crc32, raw_eq]
   simp only [UInt32.xor_assoc, UInt32.xor_self, UInt32.xor_zero,
     updateBytes_eq_updateList, ByteArray.data_append, Array.toList_append,

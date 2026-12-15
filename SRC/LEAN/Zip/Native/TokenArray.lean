@@ -91,10 +91,13 @@ def pushUInt32LE (b : ByteArray) (v : UInt32) : ByteArray :=
     kernel-checked proof instead of an unverified `@[implemented_by]` assertion. -/
 @[csimp] theorem pushUInt32LE_eq_impl : @pushUInt32LE = @pushUInt32LEImpl := by
   funext b v
-  have e0 : (v.toUInt64).toUInt8 = v.toUInt8 := by bv_decide
-  have e1 : (v.toUInt64 >>> 8).toUInt8 = (v >>> 8).toUInt8 := by bv_decide
-  have e2 : (v.toUInt64 >>> 8 >>> 8).toUInt8 = (v >>> 16).toUInt8 := by bv_decide
-  have e3 : (v.toUInt64 >>> 8 >>> 8 >>> 8).toUInt8 = (v >>> 24).toUInt8 := by bv_decide
+  have e0 : (v.toUInt64).toUInt8 = v.toUInt8 := by simp
+  have e1 : (v.toUInt64 >>> 8).toUInt8 = (v >>> 8).toUInt8 :=
+    UInt8.eq_of_bits (by simp [Nat.forall_lt_succ_right])
+  have e2 : (v.toUInt64 >>> 8 >>> 8).toUInt8 = (v >>> 16).toUInt8 :=
+    UInt8.eq_of_bits (by simp [Nat.forall_lt_succ_right])
+  have e3 : (v.toUInt64 >>> 8 >>> 8 >>> 8).toUInt8 = (v >>> 24).toUInt8 :=
+    UInt8.eq_of_bits (by simp [Nat.forall_lt_succ_right])
   have h4 : (4 : USize).toNat = 4 :=
     USize.toNat_ofNat_of_lt (Nat.lt_of_lt_of_le (show (4:Nat) < 2 ^ 32 by omega) USize.le_size)
   simp only [pushUInt32LEImpl, pushUInt64LE, h4, pushLEBytes, pushUInt32LE, e0, e1, e2, e3]
@@ -147,7 +150,8 @@ theorem getElem_pushUInt32LE_size (b : ByteArray) (v : UInt32)
 theorem uint32_le_roundtrip (v : UInt32) :
     v.toUInt8.toUInt32 ||| ((v >>> 8).toUInt8.toUInt32 <<< 8)
       ||| ((v >>> 16).toUInt8.toUInt32 <<< 16) ||| ((v >>> 24).toUInt8.toUInt32 <<< 24) = v := by
-  bv_decide
+  apply UInt32.eq_of_bits
+  simp [Nat.forall_lt_succ_right, -UInt32.toUInt32_toUInt8]
 
 end ByteArray
 

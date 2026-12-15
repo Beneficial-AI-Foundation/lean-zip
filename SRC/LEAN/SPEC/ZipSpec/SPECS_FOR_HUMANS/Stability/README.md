@@ -7,7 +7,7 @@
 | Bounded output | `decompressed_size_bounded` | a successful decompression never returns more than the size limit it was given, for every input (DEFLATE, gzip, zlib and auto-detect decompressors; the buffer-based `InflateBuf.inflate` has the same bound in `inflateBuf_matches_reference`) |
 
 The proof covers the code that runs: the tree-free block loop and both of its inner loops (boxed and
-unboxed), stored blocks, and the gzip member loop. It needs no `bv_decide` axioms.
+unboxed), stored blocks, and the gzip member loop.
 
 ## Open obligations (wanted, not proved)
 

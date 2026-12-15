@@ -370,7 +370,9 @@ theorem codeIdx_packCode (idx extra : Nat) (val : UInt32)
   generalize idx.toUInt32 = i at hi hil ⊢
   generalize extra.toUInt32 = e
   rw [← hi]; congr 1
-  bv_decide
+  have hib := UInt32.getElem_toBitVec_of_lt (n := 8) (UInt32.lt_iff_toNat_lt.mp hil)
+  apply UInt32.eq_of_bits
+  simp [Nat.forall_lt_succ_right, hib]
 
 /-- `codeExtra` recovers the extra-bit count (`extra < 256`, `idx < 256`). -/
 theorem codeExtra_packCode (idx extra : Nat) (val : UInt32)
@@ -384,7 +386,10 @@ theorem codeExtra_packCode (idx extra : Nat) (val : UInt32)
   generalize idx.toUInt32 = i at hil ⊢
   generalize extra.toUInt32 = e at he hel ⊢
   rw [← he]; congr 1
-  bv_decide
+  have hib := UInt32.getElem_toBitVec_of_lt (n := 8) (UInt32.lt_iff_toNat_lt.mp hil)
+  have heb := UInt32.getElem_toBitVec_of_lt (n := 8) (UInt32.lt_iff_toNat_lt.mp hel)
+  apply UInt32.eq_of_bits
+  simp [Nat.forall_lt_succ_right, hib, heb]
 
 /-- `codeVal` recovers the extra-bit value (`val < 2^16`, `extra < 256`, `idx < 256`). -/
 theorem codeVal_packCode (idx extra : Nat) (val : UInt32)
@@ -397,7 +402,11 @@ theorem codeVal_packCode (idx extra : Nat) (val : UInt32)
   have hel : extra.toUInt32 < 256 := by rw [UInt32.lt_iff_toNat_lt, he]; exact hextra
   generalize idx.toUInt32 = i at hil ⊢
   generalize extra.toUInt32 = e at hel ⊢
-  bv_decide
+  have hib := UInt32.getElem_toBitVec_of_lt (n := 8) (UInt32.lt_iff_toNat_lt.mp hil)
+  have heb := UInt32.getElem_toBitVec_of_lt (n := 8) (UInt32.lt_iff_toNat_lt.mp hel)
+  have hvb := UInt32.getElem_toBitVec_of_lt (n := 16) (UInt32.lt_iff_toNat_lt.mp hval)
+  apply UInt32.eq_of_bits
+  simp [Nat.forall_lt_succ_right, hib, heb, hvb]
 
 /-! ## USize-addressability helpers (Wave 7 P1a)
 
@@ -450,25 +459,35 @@ through `unpackTok`. -/
   else
     .reference ((w >>> 16) &&& 0x7FFF).toNat (w &&& 0xFFFF).toNat
 
-/-- Reference case of `unpackTok_packTok`, over `UInt32` variables: `bv_decide`
-    sees variables rather than `Nat → UInt32` casts, and the `if` rewrites
+/-- Reference case of `unpackTok_packTok`, over `UInt32` variables: the bit
+    lemmas see variables rather than `Nat → UInt32` casts, and the `if` rewrites
     against a variable-headed condition. Stating it separately is what lets the
     caller skip `generalize`, which does not terminate on the packed goal. -/
 private theorem unpackTok_pack_reference (l d : UInt32) (hlu : l ≤ 258) (hdu : d ≤ 32768) :
     unpackTok (((1 : UInt32) <<< 31) ||| l <<< 16 ||| d) = .reference l.toNat d.toNat := by
+  have hlb := UInt32.getElem_toBitVec_of_lt (n := 15)
+    (Nat.lt_of_le_of_lt (UInt32.le_iff_toNat_le.mp hlu) (by decide))
+  have hdb := UInt32.getElem_toBitVec_of_lt (n := 16)
+    (Nat.lt_of_le_of_lt (UInt32.le_iff_toNat_le.mp hdu) (by decide))
   have hcond : ¬((((1 : UInt32) <<< 31) ||| l <<< 16 ||| d) &&& ((1 : UInt32) <<< 31)) = 0 := by
-    bv_decide
-  have hlen : ((((1 : UInt32) <<< 31) ||| l <<< 16 ||| d) >>> 16) &&& 0x7FFF = l := by bv_decide
-  have hdist : (((1 : UInt32) <<< 31) ||| l <<< 16 ||| d) &&& 0xFFFF = d := by bv_decide
+    intro h
+    have h31 := congrArg (fun w : UInt32 => w.toBitVec.getLsbD 31) h
+    simp at h31
+  have hlen : ((((1 : UInt32) <<< 31) ||| l <<< 16 ||| d) >>> 16) &&& 0x7FFF = l := by
+    apply UInt32.eq_of_bits
+    simp [Nat.forall_lt_succ_right, hlb, hdb]
+  have hdist : (((1 : UInt32) <<< 31) ||| l <<< 16 ||| d) &&& 0xFFFF = d := by
+    apply UInt32.eq_of_bits
+    simp [Nat.forall_lt_succ_right, hdb]
   simp only [unpackTok]
   rw [ite_eq_right hcond, hlen, hdist]
 
 /-- `unpackTok` recovers every token within the encoder bounds (literals
     unconditionally; references with `3 ≤ len ≤ 258`, `1 ≤ dist ≤ 32768` —
     exactly the `Enc` predicate of the matcher encodability theorems). The
-    bit-level facts are discharged by `bv_decide` in `unpackTok_pack_reference`,
+    bit-level facts are discharged bit by bit in `unpackTok_pack_reference`,
     which states the reference case over `UInt32` variables carrying their `≤`
-    bounds — the shape `bv_decide` needs. -/
+    bounds. -/
 theorem unpackTok_packTok (t : LZ77Token)
     (h : match t with
       | .literal _ => True
@@ -476,8 +495,10 @@ theorem unpackTok_packTok (t : LZ77Token)
     unpackTok (packTok t) = t := by
   match t with
   | .literal b =>
-    have h1 : (b.toUInt32 &&& ((1 : UInt32) <<< 31)) = 0 := by bv_decide
-    have h2 : b.toUInt32.toUInt8 = b := by bv_decide
+    have h1 : (b.toUInt32 &&& ((1 : UInt32) <<< 31)) = 0 := by
+      apply UInt32.eq_of_bits
+      simp [Nat.forall_lt_succ_right]
+    have h2 : b.toUInt32.toUInt8 = b := by simp
     simp [unpackTok, packTok, h1, h2]
   | .reference len dist =>
     obtain ⟨_, h258, h1d, h32768⟩ := h

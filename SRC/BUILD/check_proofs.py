@@ -12,12 +12,9 @@ Runs offline with the pinned `lean` only (no Lake, no network):
   2. checks the layers: Zip imports neither SPEC nor PROOF, SPEC imports no PROOF, every
      specification has exactly one proof theorem of the same name, every PRIMARY description
      equals its row in specs.csv;
-  3. audits the axioms of every proof theorem. Allowed: Lean's three standard axioms, and the
-     axioms `bv_decide` records (`<lemma>._native.bv_decide.ax_<n>`), which this project
-     accepts as trusted: each stands for a bit-vector fact that Lean's `bv_decide` established
-     by checking a SAT certificate with compiled code instead of the kernel. Anything else
-     (`sorryAx`, `Lean.ofReduceBool` from `native_decide`, a hand-written axiom) fails the check.
-     Every trusted axiom is listed, per specification, in the record;
+  3. audits the axioms of every proof theorem. Allowed: Lean's three standard axioms. Anything
+     else (`sorryAx`, the axioms `native_decide` and `bv_decide` record, a hand-written axiom)
+     fails the check;
   4. writes the record `verification.json` (UTF-8, LF line endings on every platform). Release
      builds compare it byte for byte with the committed file.
 
@@ -43,7 +40,6 @@ OUTPUT = BUILD / 'lean'            # <module>.olean and c/<module>.c for every m
 CATEGORIES = ('Security', 'Privacy', 'Stability', 'Correctness')
 ROOTS = ('Zip', 'SPEC.ZipSpec', 'PROOF.ZipProofs', 'LeanZipCli')
 STANDARD_AXIOMS = ('propext', 'Classical.choice', 'Quot.sound')
-TRUSTED_AXIOM = re.compile(r'\._native\.bv_decide\.ax_[0-9_]+$')
 TOOLCHAIN_FILE = (LEAN_SOURCE / 'lean-toolchain').read_text(encoding='utf-8').strip()
 
 
@@ -169,7 +165,7 @@ def compile_all(lean, modules, jobs):
 
 
 def audit_axioms(lean, env, proofs):
-    """{theorem: [non-standard axioms]}; fails on anything that is not standard or trusted."""
+    """Fails unless every proof uses only the three standard axioms."""
     audit = BUILD / 'axioms.lean'
     audit.write_text('import PROOF.ZipProofs\n' + ''.join(f'#print axioms ZipProofs.{name}\n' for name in sorted(proofs)),
                      encoding='utf-8')
@@ -180,29 +176,18 @@ def audit_axioms(lean, env, proofs):
     entries = re.findall(r"'ZipProofs\.(\w+)' depends on axioms: \[([^\]]*)\]", output)
     entries += [(name, '') for name in re.findall(r"'ZipProofs\.(\w+)' does not depend on any axioms", output)]
     assert len(entries) == len(proofs) and {name for name, _ in entries} == set(proofs), 'Missing axiom audit'
-    trusted = {}
     for name, axioms in entries:
         # `#print axioms` marks names from private scopes with a trailing dagger
         found = {axiom.strip().rstrip('✝') for axiom in axioms.replace('\n', ' ').split(',') if axiom.strip()}
-        extra = sorted(found - set(STANDARD_AXIOMS))
-        refused = [axiom for axiom in extra if not TRUSTED_AXIOM.search(axiom)]
-        assert not refused, (name, 'uses axioms that are neither standard nor bv_decide', refused)
-        trusted[name] = extra
-    return trusted
+        refused = sorted(found - set(STANDARD_AXIOMS))
+        assert not refused, (name, 'uses axioms besides the three standard ones', refused)
 
 
-def check_trust_sentences(specs, descriptions, trusted):
+def check_trust_sentences(descriptions):
     """Each PRIMARY description must say what its proof trusts (it is what the certificate shows)."""
     for name, text in sorted(descriptions.items()):
-        found = re.search(r'Trust: (.*?)(?= RFC reference:|$)', text)
-        assert found, (name, 'the description has no "Trust:" sentence')
-        count = len(trusted[name])
-        if count:
-            expected = f'Trust: besides Lean\'s kernel and its three standard axioms, this proof relies on {count} bv_decide axiom'
-            assert found.group(0).startswith(expected + ('s ' if count > 1 else ' ')), (
-                name, f'the description must state the {count} bv_decide axiom(s) of its proof')
-        else:
-            assert 'only' in found.group(1) and 'bv_decide' not in found.group(1), (name, 'the proof uses no bv_decide axiom')
+        assert "Trust: only Lean's kernel and its three standard axioms." in text, (
+            name, 'the description does not say what its proof trusts')
 
 
 def main():
@@ -222,8 +207,8 @@ def main():
     specs, proofs, descriptions = inspect_layers(modules)
     print(f'{len(modules)} modules, {len(specs)} specifications; checking with {options.jobs} jobs', flush=True)
     env = compile_all(lean, modules, options.jobs)
-    trusted = audit_axioms(lean, env, proofs)
-    check_trust_sentences(specs, descriptions, trusted)
+    audit_axioms(lean, env, proofs)
+    check_trust_sentences(descriptions)
 
     # What build.py needs: which modules the program is made of, and where their C code is.
     closure, pending = set(), ['LeanZipCli']
@@ -242,7 +227,6 @@ def main():
                                                           LEAN_SOURCE / 'lake-manifest.json',
                                                           ROOT / 'specs.csv', ROOT / 'SRC/BUILD/check_proofs.py']:
         files[path.relative_to(ROOT).as_posix()] = path
-    all_trusted = sorted({axiom for axioms in trusted.values() for axiom in axioms})
     record = {
         'toolchain': toolchain,
         'module_count': len(modules),
@@ -253,28 +237,20 @@ def main():
         'category_counts': {category: sum(spec['category'] == category for spec in specs.values())
                             for category in CATEGORIES},
         'standard_axioms': list(STANDARD_AXIOMS),
-        'trusted_axiom_policy': ('Axioms named <lemma>._native.bv_decide.ax_<n> are accepted as trusted. Each records a '
-                                 'bit-vector fact that Lean\'s bv_decide tactic established by checking a SAT certificate '
-                                 'with compiled code; the Lean kernel did not check it. No other axiom is accepted.'),
-        'trusted_axiom_count': len(all_trusted),
-        'trusted_axioms': all_trusted,
         'layers_checked': ['Zip imports neither SPEC nor PROOF', 'SPEC imports no PROOF and states no theorem or axiom',
                            'each specification has exactly one proof theorem of the same name',
                            'each PRIMARY description equals its row in specs.csv and states what its proof trusts',
-                           'every proof uses only the standard axioms and the trusted bv_decide axioms listed here'],
+                           'every proof uses only the standard axioms'],
         'specifications': {name: {'statement': specs[name]['statement'], 'proof': proofs[name],
-                                  'kind': specs[name]['kind'], 'category': specs[name]['category'],
-                                  'trusted_axiom_count': len(trusted[name]), 'trusted_axioms': trusted[name]}
+                                  'kind': specs[name]['kind'], 'category': specs[name]['category']}
                            for name in sorted(specs)},
         'program': {'name': 'leanzip', 'root_module': 'LeanZipCli', 'module_count': len(closure)},
         'sha256': {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in sorted(files.items())},
     }
     with open(ROOT / 'verification.json', 'w', encoding='utf-8', newline='\n') as stream:
         stream.write(json.dumps(record, indent=2, ensure_ascii=False) + '\n')
-    free = sum(not axioms for axioms in trusted.values())
     print(f'PASS: {len(modules)} modules, {len(specs)} specifications each with its proof; '
-          f'{free} proofs use only the standard axioms, {len(specs) - free} also use trusted bv_decide axioms '
-          f'({len(all_trusted)} distinct).')
+          'every proof uses only the standard axioms.')
 
 
 if __name__ == '__main__':

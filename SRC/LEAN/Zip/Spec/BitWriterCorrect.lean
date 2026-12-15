@@ -458,7 +458,7 @@ private theorem reverse16_testBit (x : UInt16) (j : Nat) (hj : j < 16) :
   simp only [reverse16]
   match j, hj with
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _
-  | 8, _ | 9, _ | 10, _ | 11, _ | 12, _ | 13, _ | 14, _ | 15, _ => bv_decide
+  | 8, _ | 9, _ | 10, _ | 11, _ | 12, _ | 13, _ | 14, _ | 15, _ => simp
   | _ + 16, h => omega
 
 /-- `natToBits` (MSB first) as a `range`-map. -/

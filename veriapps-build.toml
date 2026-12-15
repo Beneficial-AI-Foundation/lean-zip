@@ -17,8 +17,8 @@
 #
 # Every build, on every platform, first checks all proofs (SRC/BUILD/check_proofs.py, with the
 # pinned `lean` alone: no Lake, no network) and requires the regenerated record to equal the
-# committed verification.json byte for byte. The record lists the bv_decide axioms each proof
-# relies on; the project accepts those as trusted and no other non-standard axiom.
+# committed verification.json byte for byte. The check fails if a proof uses any axiom besides
+# Lean's three standard ones.
 
 [app]
 slug = "lean-zip"

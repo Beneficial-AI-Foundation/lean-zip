@@ -402,13 +402,13 @@ theorem codeVal_distCodeWord (dist dIdx dExtraN : Nat) (dExtraV : UInt32)
 
 /-- The length field `unpackTok` reads (15 bits) is below 2^16. -/
 theorem lenField_lt (w : UInt32) : ((w >>> 16) &&& 0x7FFF).toNat < 65536 := by
-  have h1 : ((w >>> 16) &&& 0x7FFF) < (65536 : UInt32) := by bv_decide
+  have h1 : ((w >>> 16) &&& 0x7FFF) < (65536 : UInt32) := UInt32.and_lt_of_lt (by decide)
   have h2 : (65536 : UInt32).toNat = 65536 := by decide
   have := UInt32.lt_iff_toNat_lt.mp h1; omega
 
 /-- The distance field `unpackTok` reads (16 bits) is below 2^16. -/
 theorem distField_lt (w : UInt32) : (w &&& 0xFFFF).toNat < 65536 := by
-  have h1 : (w &&& 0xFFFF) < (65536 : UInt32) := by bv_decide
+  have h1 : (w &&& 0xFFFF) < (65536 : UInt32) := UInt32.and_lt_of_lt (by decide)
   have h2 : (65536 : UInt32).toNat = 65536 := by decide
   have := UInt32.lt_iff_toNat_lt.mp h1; omega
 

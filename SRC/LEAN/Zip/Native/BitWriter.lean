@@ -204,7 +204,8 @@ private theorem dropBytes_of_lt_8 (acc : UInt64) (k : Nat) (h : k < 8) :
 /-- After eight byte-shifts nothing of a 64-bit accumulator remains. -/
 private theorem dropBytes_eight (acc : UInt64) : dropBytes acc 8 = 0 := by
   simp only [dropBytes]
-  bv_decide
+  apply UInt64.eq_of_bits
+  simp
 
 /-- `dropBytes` splits over addition of iteration counts. -/
 private theorem dropBytes_add (acc : UInt64) (a b : Nat) :
@@ -471,8 +472,11 @@ theorem writeRevCode_eq (bw : BitWriter) (code : UInt16) (len : UInt8) :
   unfold writeRevCode writeHuffCode
   rw [show (((reverse16 code).toUInt64 >>> (16 - len.toUInt64)).toUInt16).toUInt64 =
       (reverse16 code).toUInt64 >>> (16 - len.toUInt64) from by
-    generalize reverse16 code = r
-    bv_decide]
+    apply UInt64.toNat_inj.mp
+    rw [UInt16.toNat_toUInt64, UInt64.toNat_toUInt16]
+    apply Nat.mod_eq_of_lt
+    rw [UInt64.toNat_shiftRight, UInt16.toNat_toUInt64]
+    exact Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) (reverse16 code).toNat_lt]
 
 /-- Fused `writeRevCode` + `writeBits`: write a pre-reversed Huffman code of
     `len` bits immediately followed by `extraCount` extra bits from `extraVal`,

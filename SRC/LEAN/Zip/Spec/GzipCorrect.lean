@@ -87,6 +87,18 @@ theorem compress_eq (data : ByteArray) (level : UInt8) :
   unfold compress
   repeat (first | exact ⟨_, _, rfl, rfl, rfl⟩ | split)
 
+/-- `Binary.readUInt32LE_bytes` of lean-zip-common with a kernel-checked proof
+    (the library's own proof goes through `bv_decide`). -/
+private theorem readUInt32LE_bytes (v : UInt32) :
+    Binary.readUInt32LE (ByteArray.mk #[
+      (v &&& 0xFF).toUInt8, ((v >>> 8) &&& 0xFF).toUInt8,
+      ((v >>> 16) &&& 0xFF).toUInt8, ((v >>> 24) &&& 0xFF).toUInt8]) 0 = v := by
+  show (v &&& 0xFF).toUInt8.toUInt32 ||| (((v >>> 8) &&& 0xFF).toUInt8.toUInt32 <<< 8) |||
+    (((v >>> 16) &&& 0xFF).toUInt8.toUInt32 <<< 16) |||
+    (((v >>> 24) &&& 0xFF).toUInt8.toUInt32 <<< 24) = v
+  apply UInt32.eq_of_bits
+  simp [Nat.forall_lt_succ_right, -UInt32.toUInt32_toUInt8]
+
 /-- Decomposition with concrete trailer: `compress` = header(10) ++ deflateRaw ++ trailer
     where `readUInt32LE trailer 0 = crc32 0 data` and `readUInt32LE trailer 4 = isize`. -/
 private theorem compress_trailer (data : ByteArray) (level : UInt8) :
@@ -96,7 +108,7 @@ private theorem compress_trailer (data : ByteArray) (level : UInt8) :
       Binary.readUInt32LE trailer 0 = Crc32.Native.crc32 0 data ∧
       Binary.readUInt32LE trailer 4 = data.size.toUInt32 := by
   unfold compress
-  repeat (first | exact ⟨_, _, rfl, rfl, rfl, Binary.readUInt32LE_bytes _, Binary.readUInt32LE_bytes _⟩ | split)
+  repeat (first | exact ⟨_, _, rfl, rfl, rfl, readUInt32LE_bytes _, readUInt32LE_bytes _⟩ | split)
 
 /-- CRC32 trailer match: `readUInt32LE` at endPos reads `crc32 0 data`. -/
 theorem compress_crc32 (data : ByteArray) (level : UInt8) :

@@ -29,11 +29,9 @@ What is proved, and what is trusted
 -----------------------------------
 The specifications (in plain English: specs.csv in the source repository) are about the
 library functions this program calls. verification.json in this folder is the record of the
-proof check made during this build; it lists, for each specification, the bv_decide axioms
-its proof relies on. Those axioms are bit-vector facts that Lean's bv_decide tactic checked
-with compiled code and a SAT certificate, not with the Lean kernel; the project accepts them
-as trusted. Also trusted, not proved: the Lean compiler and runtime, twelve small C
-primitives, and this program's own argument and file handling.
+proof check made during this build: the Lean kernel checked every proof, and the proofs use
+only Lean's three standard axioms. Trusted, not proved: the Lean compiler and runtime, twelve
+small C primitives, and this program's own argument and file handling.
 
 Platforms: Windows x86-64, macOS 14 or later on Apple silicon, Linux x86-64.
 

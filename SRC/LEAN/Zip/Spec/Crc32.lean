@@ -58,8 +58,7 @@ theorem updateList_nil (crc : UInt32) : updateList crc [] = crc := rfl
 
 /-- The CRC-32 checksum of the empty input is `0`. -/
 @[simp] theorem checksum_empty : checksum [] = 0 := by
-  simp only [checksum, updateList_nil]
-  bv_decide
+  simp only [checksum, updateList_nil, UInt32.xor_self]
 
 /-- Compositionality of incremental CRC-32 computation (spec level).
 The running state after processing `xs` is `checksum xs ^^^ 0xFFFFFFFF`;
@@ -71,7 +70,7 @@ theorem checksum_append (xs ys : List UInt8) :
   unfold checksum
   rw [updateList_append]
   have xor_twice : ∀ x : UInt32, (x ^^^ 0xFFFFFFFF) ^^^ 0xFFFFFFFF = x := by
-    intro x; bv_decide
+    intro x; rw [UInt32.xor_assoc, UInt32.xor_self, UInt32.xor_zero]
   rw [xor_twice]
 
 /-- The CRC-32 lookup table: precomputed CRC for each byte value 0..255. -/
@@ -109,6 +108,19 @@ private theorem mkTable_getElem (i : Nat) (h : i < mkTable.size) :
       (crcBit (crcBit (crcBit (crcBit (UInt32.ofNat i)))))))) := by
   simp only [mkTable, Array.getElem_ofFn]
 
+/-- A word with a clear low bit passes through `crcBit` as a plain shift. -/
+private theorem crcBit_xor_of_even {h : UInt32} (v : UInt32) (hh : h.toBitVec[0] = false) :
+    crcBit (h ^^^ v) = (h >>> 1) ^^^ crcBit v := by
+  have hbit : (h ^^^ v) &&& 1 = v &&& 1 :=
+    UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq (by simp [Nat.forall_lt_succ_right, hh]))
+  have hshift : (h ^^^ v) >>> 1 = (h >>> 1) ^^^ (v >>> 1) :=
+    UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq (by simp))
+  unfold crcBit
+  rw [hbit, hshift]
+  split
+  · rw [UInt32.xor_assoc]
+  · rfl
+
 /-- 8-fold `crcBit` splits: the high 24 bits shift right and XOR
 separately from the low 8 bits that go through the polynomial
 reduction. -/
@@ -116,7 +128,14 @@ private theorem crcBits8_split (v : UInt32) :
     crcBit (crcBit (crcBit (crcBit (crcBit (crcBit (crcBit (crcBit v))))))) =
     (v >>> 8) ^^^ crcBit (crcBit (crcBit (crcBit
       (crcBit (crcBit (crcBit (crcBit (v &&& 0xFF)))))))) := by
-  simp only [crcBit, POLY]; bv_decide
+  have hsplit : v = (v &&& 0xFFFFFF00) ^^^ (v &&& 0xFF) :=
+    UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq (by simp [Nat.forall_lt_succ_right]))
+  have hhigh : v >>> 8 =
+      (v &&& 0xFFFFFF00) >>> 1 >>> 1 >>> 1 >>> 1 >>> 1 >>> 1 >>> 1 >>> 1 :=
+    UInt32.toBitVec_inj.1 (BitVec.eq_of_getLsbD_eq (by simp [Nat.forall_lt_succ_right]))
+  rw [hhigh]
+  conv => lhs; rw [hsplit]
+  iterate 8 rw [crcBit_xor_of_even _ (by simp)]
 
 private theorem UInt32_ofNat_UInt8_toNat (b : UInt8) :
     UInt32.ofNat b.toNat = ⟨b.toBitVec.setWidth 32⟩ := by
@@ -135,7 +154,9 @@ private theorem xor_byte_shr8 (crc : UInt32) (byte : UInt8) :
   rw [UInt32_ofNat_UInt8_toNat]
   show UInt32.ofBitVec ((crc.toBitVec ^^^ byte.toBitVec.setWidth 32) >>> 8) =
        UInt32.ofBitVec (crc.toBitVec >>> 8)
-  congr 1; bv_decide
+  congr 1
+  apply BitVec.eq_of_getLsbD_eq
+  simp
 
 /-- Table-driven byte update equals bit-by-bit `crcByte`. Spec-level
 restatement of the identity proven at the Native level; stated here so
@@ -179,7 +200,8 @@ theorem checksum_singleton (b : UInt8) :
   -- Unify the two `mkTable` accesses via index congruence + proof irrelevance.
   rw [getElem_congr_idx (c := mkTable) hidx]
   generalize mkTable[0xFF ^^^ b.toNat]'(hidx ▸ hlt) = t
-  bv_decide
+  rw [UInt32.xor_comm _ t, UInt32.xor_assoc, UInt32.xor_comm t]
+  congr 1
 
 /-- The CRC-32 checksum of a two-byte input `[b₁, b₂]` has a closed
 form as two `mkTable` lookups. The running state `s₁` after byte `b₁`

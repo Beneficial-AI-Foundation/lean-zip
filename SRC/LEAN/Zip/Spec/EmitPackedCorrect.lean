@@ -278,8 +278,10 @@ private theorem packCodeEntry_len (e : UInt16 × UInt8) :
     (packCodeEntry e >>> 16).toUInt8 = e.2 := by
   obtain ⟨c, l⟩ := e
   unfold packCodeEntry
-  generalize BitWriter.reverse16 c = r
-  bv_decide
+  dsimp only
+  generalize ((BitWriter.reverse16 c).toUInt64 >>> (16 - l.toUInt64)).toUInt16 = r
+  apply UInt8.eq_of_bits
+  simp [Nat.forall_lt_succ_right]
 
 /-- Writing a packed entry through `writeRevCode` is `writeHuffCode` of the
     original pair: the packed code field is exactly the precomputed
@@ -291,19 +293,17 @@ private theorem packCodeEntry_write (bw : BitWriter) (e : UInt16 × UInt8) :
   have hcode : (packCodeEntry (c, l)).toUInt16 =
       ((BitWriter.reverse16 c).toUInt64 >>> (16 - l.toUInt64)).toUInt16 := by
     unfold packCodeEntry
-    -- Reduce the `(c, l).snd` the unfolding leaves behind: `bv_decide` no
-    -- longer does that projection itself, and abstracts it as an atom
-    -- distinct from the `l` on the right-hand side.
     dsimp only
-    generalize BitWriter.reverse16 c = r
-    bv_decide
+    generalize ((BitWriter.reverse16 c).toUInt64 >>> (16 - l.toUInt64)).toUInt16 = r
+    apply UInt16.eq_of_bits
+    simp
   rw [packCodeEntry_len, hcode, BitWriter.writeRevCode_eq]
 
 /-- The extra-bit count of any code word is a byte field (`&&& 0xFF`), so it is
     always below 256 — the bound `writeRevCodeExtra_eq` needs to stay faithful. -/
 private theorem codeExtra_lt_256 (w : UInt32) : codeExtra w < 256 := by
   unfold codeExtra
-  have h : (w >>> 8) &&& 0xFF < 256 := by bv_decide
+  have h : (w >>> 8) &&& 0xFF < 256 := UInt32.and_lt_of_lt (by decide)
   simpa using UInt32.lt_iff_toNat_lt.mp h
 
 /-- The packed-table reference emit is the pair-table one over `packCodeTab`:

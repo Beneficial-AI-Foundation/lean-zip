@@ -22,8 +22,10 @@ private theorem flat_packCodeEntry_len (e : UInt16 × UInt8) :
   have hlen : (packCodeEntry e >>> 16).toUInt8 = e.2 := by
     obtain ⟨c, l⟩ := e
     unfold packCodeEntry
-    generalize BitWriter.reverse16 c = r
-    bv_decide
+    dsimp only
+    generalize ((BitWriter.reverse16 c).toUInt64 >>> (16 - l.toUInt64)).toUInt16 = r
+    apply UInt8.eq_of_bits
+    simp [Nat.forall_lt_succ_right]
   have hlow (x : UInt32) : (x &&& 0xFF).toNat = x.toUInt8.toNat := by
     rw [UInt32.toNat_and, UInt32.toNat_toUInt8]
     have h255 : (0xFF : UInt32).toNat = 255 := rfl
@@ -46,8 +48,10 @@ private theorem flat_packCodeEntry_code (e : UInt16 × UInt8) :
       ((BitWriter.reverse16 e.1).toUInt64 >>> (16 - e.2.toUInt64)).toUInt16 := by
   obtain ⟨c, l⟩ := e
   unfold packCodeEntry
-  generalize BitWriter.reverse16 c = r
-  bv_decide
+  dsimp only
+  generalize ((BitWriter.reverse16 c).toUInt64 >>> (16 - l.toUInt64)).toUInt16 = r
+  apply UInt16.eq_of_bits
+  simp
 
 /-- A packed entry whose length is at most 15 contains no live code bits above
     that length. -/
@@ -130,7 +134,7 @@ private theorem flat_packCodeEntry_bits (e : UInt16 × UInt8)
 /-- The extra-bit count field of a packed code word is below 256. -/
 private theorem flat_codeExtra_lt_256 (w : UInt32) : codeExtra w < 256 := by
   unfold codeExtra
-  have h : (w >>> 8) &&& 0xFF < 256 := by bv_decide
+  have h : (w >>> 8) &&& 0xFF < 256 := UInt32.and_lt_of_lt (by decide)
   simpa using UInt32.lt_iff_toNat_lt.mp h
 
 /-- The raw byte field used by the flat loop is the `UInt32` embedding of
@@ -209,8 +213,10 @@ private theorem writeRevCode_packCodeEntry_eq (bw : BitWriter)
   rw [show (packCodeEntry e >>> 16).toUInt8 = e.2 from by
     obtain ⟨c, l⟩ := e
     unfold packCodeEntry
-    generalize BitWriter.reverse16 c = r
-    bv_decide,
+    dsimp only
+    generalize ((BitWriter.reverse16 c).toUInt64 >>> (16 - l.toUInt64)).toUInt16 = r
+    apply UInt8.eq_of_bits
+    simp [Nat.forall_lt_succ_right],
     flat_packCodeEntry_code, BitWriter.writeRevCode_eq]
 
 /-- The packed-table reference helper is the pair-table helper over the
@@ -698,7 +704,18 @@ private theorem flat_ref_bits_reassoc (a b c : UInt64) (n m : UInt32)
     (h : n.toUInt64 + m.toUInt64 < (64 : UInt64)) :
     a ||| (b <<< n.toUInt64) ||| (c <<< (n.toUInt64 + m.toUInt64)) =
       a ||| ((b ||| (c <<< m.toUInt64)) <<< n.toUInt64) := by
-  bv_decide
+  have hsum : n.toUInt64.toNat + m.toUInt64.toNat < 64 := by
+    have h' := UInt64.lt_iff_toNat_lt.mp h
+    have hn := n.toNat_lt
+    have hm := m.toNat_lt
+    rw [UInt64.toNat_add, UInt32.toNat_toUInt64, UInt32.toNat_toUInt64,
+      Nat.mod_eq_of_lt (by omega)] at h'
+    rw [UInt32.toNat_toUInt64, UInt32.toNat_toUInt64]
+    exact h'
+  have hn : n.toUInt64 < 64 := UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_le_of_lt (Nat.le_add_right _ _) hsum)
+  have hm : m.toUInt64 < 64 := UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_le_of_lt (Nat.le_add_left _ _) hsum)
+  rw [UInt64.add_comm n.toUInt64, UInt64.shiftLeft_add hm hn (UInt64.add_comm n.toUInt64 _ ▸ h),
+    UInt64.shiftLeft_or, UInt64.or_assoc]
 
 /-- One reference-token step in the exact scalar form used by the production
     loop, packaged as a writer transition for the induction proof. -/

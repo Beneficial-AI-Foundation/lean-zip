@@ -18,9 +18,7 @@ the original data, provided the unpacker's size limit is at least the size of th
 holds when the format is chosen for the caller: decompressAuto recognises the file as zlib and
 returns the original data.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 97 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1950 section 2.2 (the zlib data format) and section 2.3 (a compliant compressor
 must produce correct CMF, FLG and ADLER32, and a compliant decompressor must check them).
@@ -39,9 +37,7 @@ has a single member and no optional header fields, so this spec does not cover h
 handles several members or optional fields. The same holds when the format is chosen for the caller:
 decompressAuto recognises the file as gzip and returns the original data.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 154 bv_decide
-axioms (bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not
-with the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1952 section 2.3 (member format) and section 2.3.1.2 (what a compliant compressor
 must write and a compliant decompressor must check).
@@ -58,9 +54,7 @@ Inflate.inflate (the production decoder, which decompressAuto uses for raw input
 of its DEFLATE compressor (deflateRaw) back into exactly the original data, provided the
 decompressor's size limit is at least the size of the data.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 96 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1951 section 1.1 (the format is lossless) and section 1.4 (a compliant compressor
 produces conforming data, and a compliant decompressor decompresses any conforming data).

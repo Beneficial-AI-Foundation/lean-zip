@@ -19,9 +19,7 @@ is exactly one valid DEFLATE stream for that data according to the formal model 
 standard: the model decodes it to the data, and nothing follows the final block except the unused
 padding bits of the last byte.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 91 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1951 section 1.4 (a compliant compressor must produce data that conforms to the
 specification) and section 3.2.3 (BFINAL marks the last block of the data set).
@@ -38,9 +36,7 @@ unknown operating system); the output of the
 DEFLATE compressor; and eight trailer bytes holding the CRC-32 of the original data and then its
 length in bytes (the remainder after dividing by 2^32), each least significant byte first.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 2 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1952 section 2.2 (nothing before, between or after members), section 2.3 (member
 layout: ID1, ID2, CM, FLG, MTIME, XFL, OS, compressed blocks, CRC32, ISIZE), section 2.3.1 (the
@@ -69,9 +65,7 @@ bytes read as one number are divisible by 31) and says there is no preset dictio
 the DEFLATE compressor; and four trailer bytes holding the Adler-32 of the original data, most
 significant byte first.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 2 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1950 section 2.2 (CMF, FLG with its FCHECK and FDICT bits, compressed data, then
 ADLER32 most significant byte first) and section 2.3 (a compliant compressor must produce correct

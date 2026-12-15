@@ -25,9 +25,7 @@ packed token) and UInt64.ctzFast equals UInt64.ctz (count trailing zero bits). A
 library's source finds no other implemented_by or csimp substitution; that there are no others is
 not part of this statement, and nothing here stops one being added later.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 5 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1951 section 4 (compression algorithm details: finding duplicated strings with
 hash chains and lazy matching, which the RFC gives as advice and not as a requirement) and section

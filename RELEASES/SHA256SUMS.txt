@@ -1,0 +1,1 @@
+6aa27b884ef6cbae7b3b1d5a4a21458c8bc5d8960c52ec9a44abc3673e679786  leanzip-macos-arm64.zip

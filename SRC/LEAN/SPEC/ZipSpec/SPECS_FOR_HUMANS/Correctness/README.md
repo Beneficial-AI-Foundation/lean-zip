@@ -39,8 +39,8 @@ prefix-free, and the shipped decompressor agreeing with the reference one.
 - **`@[implemented_by]` in the compressor.** The compiled code runs
   `lz77ChainLazyIterPMergedH3Native` / `lz77ChainLazyIterPMergedNoH3Native` in place of
   `lz77ChainLazyIterPMergedH3` / `…NoH3`, and `distCodeWordBytesImpl` in place of `distCodeWord`. All three are proved equal
-  (`compiled_code_equals_proved_code`). The two match finders run at level 7, and at level 5 on
-  inputs of 1 MiB or more. What stays trusted is the mechanism: Lean does not
+  (`compiled_code_equals_proved_code`). The two match finders run at level 7 only (and not on
+  inputs that level 7 routes to its large-input matcher). What stays trusted is the mechanism: Lean does not
   check that an `implemented_by` target equals the original, so a new one needs a new proof.
 - **C primitives.** The twelve `@[extern]` functions (four files in `SRC/LEAN/c/`) are trusted to behave like their
   pure-Lean reference bodies, which is what the proofs are about.

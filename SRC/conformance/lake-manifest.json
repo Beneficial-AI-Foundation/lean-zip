@@ -16,7 +16,7 @@
    "name": "«lean-zip»",
    "manifestFile": "lake-manifest.json",
    "inherited": false,
-   "dir": "..",
+   "dir": "../LEAN",
    "configFile": "lakefile.lean"},
   {"url": "https://github.com/kim-em/lean-zip-common",
    "type": "git",

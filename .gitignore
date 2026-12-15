@@ -1,13 +1,13 @@
 /SRC/LEAN/.lake
-/SRC/LEAN/conformance/.lake
+/SRC/conformance/.lake
 /.direnv
 
-# `lake update` run inside SRC/LEAN/conformance/ writes a lean-toolchain there. The root
+# `lake update` run inside SRC/conformance/ writes a lean-toolchain there. The root
 # file (SRC/LEAN/lean-toolchain) is meant to be this repository's only one: a second copy is what Lake
 # picks when building from that directory, so one left at a stale version
 # builds everything on it and still reports a pass. Ignore rather than delete,
 # because deleting it does not stop the next `lake update` re-creating it.
-/SRC/LEAN/conformance/lean-toolchain
+/SRC/conformance/lean-toolchain
 
 # Release builds (SRC/BUILD): build products, never the recipe. RELEASES/ is not ignored.
 /dist/

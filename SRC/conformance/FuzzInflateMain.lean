@@ -9,8 +9,8 @@ seconds). The PRNG seed is read from `LEAN_ZIP_FUZZ_SEED` (default
 exception or sanitizer trap terminates with non-zero status.
 
 Usage:
-  conformance/fuzz-inflate.sh [seconds]
-  LEAN_ZIP_FUZZ_SECONDS=60 conformance/.lake/build/bin/fuzz_inflate -/
+  ../conformance/fuzz-inflate.sh [seconds]
+  LEAN_ZIP_FUZZ_SECONDS=60 ../conformance/.lake/build/bin/fuzz_inflate -/
 
 def getEnvNatOr (name : String) (default : Nat) : IO Nat := do
   match ← IO.getEnv name with

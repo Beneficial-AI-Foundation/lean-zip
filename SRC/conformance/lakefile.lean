@@ -8,7 +8,7 @@ The native↔zlib conformance suite lives here, out of the shipped
 system zlib (via the `lean-zlib` FFI bindings), which the shipped
 library itself must not depend on. Lake has no test-only dependencies,
 so the extra dependency lives in this sub-package; it requires the
-parent via a local path (`require «lean-zip» from ".."`) and `lean-zlib`
+parent via a local path (`require «lean-zip» from "../LEAN"`) and `lean-zlib`
 from git.
 
 Beyond translation-validation (native and zlib agree), this suite checks
@@ -19,13 +19,14 @@ zlib's. It also carries the deterministic inflate fuzz harness
 
 Building this package needs system zlib + pkg-config (or
 `ZLIB_CFLAGS`/`ZLIB_LDFLAGS`). Run it from the Lake project folder (SRC/LEAN) with
-`lake -d conformance build && lake -d conformance test`.
+`lake -d ../conformance build && lake -d ../conformance test`. It sits next to the Lake
+project, not inside it: VeriLib's certificate reads SRC/LEAN and refuses a second lakefile there.
 
 This directory deliberately has no `lean-toolchain`. It requires the parent
 by path, so it could never correctly build on a different toolchain, and
-elan resolves the root's file from here anyway. A second copy could only
-ever be redundant or wrong: when it was wrong, `cd conformance && lake -R
-build` silently built the whole library on the stale toolchain and CI
+run from SRC/LEAN, elan resolves that folder's file. A second copy could only
+ever be redundant or wrong: when it was wrong, building from inside this
+directory silently built the whole library on the stale toolchain and CI
 reported a pass for a configuration nobody was asking about. -/
 
 /-- Split a shell-style flag string on spaces and drop empties. -/
@@ -98,7 +99,7 @@ def zlibLinkFlags : IO (Array String) := do
   return libPaths ++ #["-lz"]
 
 /-- LTO link flags mirroring the parent lakefile's `ltoLinkFlags` (issue
-    #2806, keep in sync with `../lakefile.lean`): on Linux the parent
+    #2806, keep in sync with `../LEAN/lakefile.lean`): on Linux the parent
     library's objects are LLVM bitcode, so this package's executable links
     run the same LTO codegen at `-O3`. `LEAN_ZIP_LTO=0` opts out. -/
 def ltoLinkFlags : IO (Array String) := do
@@ -109,7 +110,7 @@ def ltoLinkFlags : IO (Array String) := do
 package conformance where
   moreLinkArgs := run_io do return (← zlibLinkFlags) ++ (← ltoLinkFlags)
 
-require «lean-zip» from ".."
+require «lean-zip» from "../LEAN"
 
 require «lean-zlib» from git "https://github.com/kim-em/lean-zlib" @ "270c2daedb55d6c756080254e8a17ae95319790e"
 

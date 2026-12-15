@@ -45,7 +45,7 @@ def ltoLinkFlags : IO (Array String) := do
     (write-once cursor primitives, issue #2799). Each has a pure-Lean
     reference body and a correspondence proof; no external C library is
     required. The native↔zlib conformance suite lives in the dev-only
-    `conformance/` sub-package, so a downstream `require lean-zip` never
+    `SRC/conformance/` sub-package, so a downstream `require lean-zip` never
     needs system zlib. -/
 package «lean-zip» where
   moreLeancArgs := run_io ltoFlags

@@ -62,7 +62,7 @@ jobs:
           gzip -c ../../README.md > /tmp/g.gz && $exe decompress /tmp/g.gz /tmp/g.txt && cmp /tmp/g.txt ../../README.md
 
   conformance:
-    # Dev-only conformance/ sub-package: the native codec vs system zlib
+    # Dev-only SRC/conformance/ sub-package: the native codec vs system zlib
     # (via lean-zlib), including RFC interop in both directions and a
     # fixed-seed fuzz pass. The only job that needs system zlib.
     runs-on: ubuntu-latest
@@ -83,23 +83,23 @@ jobs:
         uses: actions/cache@v4
         with:
           # The conformance package builds the parent Zip library into the
-          # SRC/LEAN/.lake/, then its own targets into conformance/.lake/.
+          # SRC/LEAN/.lake/, then its own targets into SRC/conformance/.lake/.
           path: |
             SRC/LEAN/.lake
-            SRC/LEAN/conformance/.lake
-          key: conformance-${{ hashFiles('SRC/LEAN/lean-toolchain', 'SRC/LEAN/lakefile.lean', 'SRC/LEAN/Zip/**/*.lean', 'SRC/LEAN/c/**', 'SRC/LEAN/conformance/**') }}
+            SRC/conformance/.lake
+          key: conformance-${{ hashFiles('SRC/LEAN/lean-toolchain', 'SRC/LEAN/lakefile.lean', 'SRC/LEAN/Zip/**/*.lean', 'SRC/LEAN/c/**', 'SRC/conformance/**') }}
           restore-keys: conformance-
 
       - name: Clean stale Lake cache on fallback restore
         if: steps.cache.outputs.cache-hit != 'true'
-        run: rm -rf .lake conformance/.lake
+        run: rm -rf .lake ../conformance/.lake
 
       # Build straight from the committed conformance/lake-manifest.json —
       # `lake build` materializes the pinned git dependencies itself, so this
       # also verifies the checked-in manifest is sufficient (no `lake update`
-      # needed).
+      # needed). Run from SRC/LEAN, where elan finds the pinned toolchain.
       - name: Build conformance package
-        run: cd conformance && lake -R build
+        run: lake -R -d ../conformance build
 
       - name: Test conformance package
-        run: cd conformance && lake -R test
+        run: lake -R -d ../conformance test

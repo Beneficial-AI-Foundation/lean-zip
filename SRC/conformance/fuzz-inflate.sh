@@ -3,7 +3,7 @@
 # fuzz-inflate.sh -- wall-clock budgeted randomized inflate fuzz run.
 #
 # Builds and invokes the `fuzz_inflate` lake executable from the
-# dev-only conformance sub-package (root: `conformance/FuzzInflateMain.lean`),
+# dev-only conformance sub-package (root: `SRC/conformance/FuzzInflateMain.lean`),
 # which drives every whole-buffer and streaming inflate entry point --
 # the pure-Lean native decoders and the lean-zlib FFI reference -- with
 # pseudo-random inputs for a configurable time budget. Exit code 0 on
@@ -11,9 +11,9 @@
 # terminates with non-zero status.
 #
 # Usage (from the Lake project folder, SRC/LEAN):
-#   conformance/fuzz-inflate.sh [seconds]          # default 30
-#   LEAN_ZIP_FUZZ_SECONDS=60 conformance/fuzz-inflate.sh
-#   LEAN_ZIP_FUZZ_SEED=0x1234 conformance/fuzz-inflate.sh 10
+#   ../conformance/fuzz-inflate.sh [seconds]          # default 30
+#   LEAN_ZIP_FUZZ_SECONDS=60 ../conformance/fuzz-inflate.sh
+#   LEAN_ZIP_FUZZ_SEED=0x1234 ../conformance/fuzz-inflate.sh 10
 #
 # Sanitizer coverage:
 #   For ASan + UBSan coverage of the FFI path, set ZLIB_CFLAGS /
@@ -27,7 +27,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: conformance/fuzz-inflate.sh [seconds]
+Usage: ../conformance/fuzz-inflate.sh [seconds]
 
 Arguments:
   seconds   wall-clock budget (default 30, or LEAN_ZIP_FUZZ_SECONDS)
@@ -57,9 +57,9 @@ fi
 # If pkg-config cannot find zlib on this host, re-exec under
 # nix-shell.
 if ! command -v pkg-config >/dev/null || ! pkg-config --exists zlib 2>/dev/null; then
-  if [[ -z "${IN_NIX_SHELL:-}" && -f shell.nix ]] && command -v nix-shell >/dev/null; then
+  if [[ -z "${IN_NIX_SHELL:-}" && -f ../../shell.nix ]] && command -v nix-shell >/dev/null; then
     echo "[fuzz-inflate] re-executing under nix-shell (zlib not found on host)"
-    exec nix-shell --run "bash $(pwd)/conformance/fuzz-inflate.sh $*"
+    exec nix-shell ../../shell.nix --run "bash $(pwd)/../conformance/fuzz-inflate.sh $*"
   fi
 fi
 
@@ -68,10 +68,10 @@ if [[ -n "${SECONDS_ARG}" ]]; then
   export LEAN_ZIP_FUZZ_SECONDS="${SECONDS_ARG}"
 fi
 
-echo "[fuzz-inflate] lake -d conformance build fuzz_inflate"
-lake -d conformance build fuzz_inflate
+echo "[fuzz-inflate] lake -d ../conformance build fuzz_inflate"
+lake -d ../conformance build fuzz_inflate
 
-FUZZ_BIN="conformance/.lake/build/bin/fuzz_inflate"
+FUZZ_BIN="../conformance/.lake/build/bin/fuzz_inflate"
 if [[ ! -x "${FUZZ_BIN}" ]]; then
   echo "error: ${FUZZ_BIN} not found after lake build" >&2
   exit 2

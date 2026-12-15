@@ -14,6 +14,8 @@ namespace ZipProofs
 theorem compiled_code_equals_proved_code : ZipSpec.compiled_code_equals_proved_code :=
   And.intro @Zip.Native.Deflate.lz77ChainLazyIterPMergedH3Native_eq
     (And.intro @Zip.Native.Deflate.lz77ChainLazyIterPMergedNoH3Native_eq
-      @Zip.Native.Deflate.distCodeWordBytesImpl_eq)
+      (And.intro @Zip.Native.Deflate.distCodeWordBytesImpl_eq
+        (And.intro ByteArray.pushUInt32LE_eq_impl
+          (And.intro TokenArray.get_eq_impl UInt64.ctz_eq_ctzFast))))
 
 end ZipProofs

@@ -254,7 +254,7 @@ The Lake project is in [`SRC/LEAN`](SRC/LEAN) (the VeriApps layout, see
   named specs (`ZipSpec.<name>`) with one proof each (`ZipProofs.<name>`), listed in plain
   English in [`specs.csv`](specs.csv)
 - [`ZipTest/`](SRC/LEAN/ZipTest): unit tests for the native implementation
-- [`conformance/`](SRC/LEAN/conformance): a dev-only sub-package testing the native
+- [`conformance/`](SRC/conformance): a dev-only sub-package testing the native
   codec against system zlib (via lean-zlib) — translation validation plus RFC
   interop in both directions, and a deterministic fuzz harness
 - [`c/`](SRC/LEAN/c): twelve small stopgap primitives in four C files (word-sized reads, in-place
@@ -282,7 +282,7 @@ were transcribed from the same RFC.
 - Lean toolchain per [`SRC/LEAN/lean-toolchain`](SRC/LEAN/lean-toolchain), via
   [elan](https://github.com/leanprover/elan). Nothing else: the library and
   its tests build without any system C library.
-- The dev-only [`conformance/`](SRC/LEAN/conformance) sub-package additionally needs
+- The dev-only [`conformance/`](SRC/conformance) sub-package additionally needs
   system zlib and `pkg-config` (or `ZLIB_CFLAGS`/`ZLIB_LDFLAGS`); on NixOS,
   [`shell.nix`](shell.nix) provides both.
 
@@ -293,9 +293,9 @@ cd SRC/LEAN
 lake build      # library, specs, proofs + tests (kernel re-checks every proof)
 lake test       # run the native test suite
 
-lake -d conformance build   # native↔zlib conformance suite (needs zlib)
-lake -d conformance test
-conformance/fuzz-inflate.sh # budgeted randomized fuzz run (default 30s)
+lake -d ../conformance build   # native↔zlib conformance suite (needs zlib)
+lake -d ../conformance test
+../conformance/fuzz-inflate.sh # budgeted randomized fuzz run (default 30s)
 ```
 
 ## Known limitations

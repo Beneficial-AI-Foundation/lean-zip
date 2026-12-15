@@ -7,14 +7,14 @@ Lean 4 (plus twelve small C primitives). Build system: Lake; toolchain per `lean
 
     lake build                  # library + tests (kernel re-checks every proof)
     lake test                   # native test suite
-    lake -d conformance build   # native↔zlib conformance suite (needs system zlib)
-    lake -d conformance test
+    lake -d ../conformance build   # native↔zlib conformance suite (needs system zlib)
+    lake -d ../conformance test
 
 Run from the Lake project folder `SRC/LEAN` (VeriApps layout; see the
 repository's `AGENTS.md`). The main library needs no system C libraries;
-only `conformance/` needs zlib + pkg-config (NixOS: `nix-shell`).
+only `SRC/conformance/` needs zlib + pkg-config (NixOS: `nix-shell`).
 Lake caches `run_io` config (link flags) in `.lake/`; after environment
-changes use `lake -R build` or `rm -rf .lake conformance/.lake`.
+changes use `lake -R build` or `rm -rf .lake ../conformance/.lake`.
 
 Release builds of the `leanzip` program (Linux, macOS, Windows) are described in
 `veriapps-build.toml` and `SRC/BUILD/`; `verification.json` is the committed proof record
@@ -31,7 +31,7 @@ All paths below are under `SRC/LEAN/` (module names are unchanged).
 - `Zip/Native/` — the Lean implementation (with the C primitives in `c/`)
 - `Zip/Spec/` — formal specifications and correctness proofs
 - `ZipTest/` — native unit tests (register new modules in `ZipTest.lean`)
-- `conformance/` — dev-only sub-package: native vs zlib (via lean-zlib),
+- `../conformance/` — dev-only sub-package: native vs zlib (via lean-zlib),
   RFC interop, fuzz harness
 - `c/` — twelve stopgap `@[extern]` primitives in four C files, each with a Lean reference
   body and a correspondence proof
@@ -74,7 +74,7 @@ Do NOT weaken a theorem statement just to make a proof easier.
 
 ### Tests
 - Every new feature needs tests in `ZipTest/` (native-only) or
-  `conformance/Conformance/` (needs zlib comparison)
+  `SRC/conformance/Conformance/` (needs zlib comparison)
 - Include edge cases: empty input, single byte, large input
 
 ### Commits

@@ -18,8 +18,15 @@ The project's own conventions (build, proofs, specifications, tests, commits) ar
 - specs.csv at the repository root lists every PRIMARY spec (Folder, Topic, plain-language
   description, Lean name), ordered Security, Privacy, Stability, Correctness. The docstrings and
   specs.csv say the same thing. Regenerate it whenever specs change.
+- SRC/LEAN/SPEC/Challenge.lean and SRC/LEAN/SPEC/Challenge/ restate every PRIMARY spec as
+  `theorem ZipProofs.<name> : ZipSpec.<name> := sorry` for VeriLib's certificate, which checks
+  that PROOF proves exactly these statements. These are the only `sorry`s allowed. The files are
+  generated (SRC/TOOLS/make_challenge.py); no Lake library builds them and nothing imports them.
+  Regenerate them whenever specs.csv or a SPECS_FOR_HUMANS file changes.
+- Keep every other Lake project out of SRC/LEAN (the certificate refuses a second lakefile
+  there); that is why the conformance package is in SRC/conformance.
 - Never weaken a statement to make it provable; never describe a guarantee as proved without a
-  checked proof; no sorry/admit. Axioms: only propext, Classical.choice and Quot.sound. So no
+  checked proof; no sorry/admit outside SPEC/Challenge. Axioms: only propext, Classical.choice and Quot.sound. So no
   `native_decide`, no `bv_decide` (it records an axiom for a result checked by compiled code,
   which VeriLib's Challenge certificate refuses) and no hand-written `axiom`. Bit-vector facts:
   compare the bits (`UInt32.eq_of_bits` and its siblings in Zip/Native/Wide.lean) or go through
@@ -44,6 +51,7 @@ Commands (from `SRC/LEAN`):
     lake test
     python3 ../packaging/check_axioms.py ../../specs.csv ZipProofs PROOF.ZipProofs
     python3 ../BUILD/write_specs_csv.py                            # specs.csv from the docstrings
+    python3 ../TOOLS/make_challenge.py                             # SPEC/Challenge from specs.csv and SPEC
     python3 ../BUILD/check_proofs.py                               # all proofs, layers, axioms -> verification.json
     SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) python3 ../BUILD/build.py \
         --toolchain ~/.elan/toolchains/<toolchain> --out /tmp/leanzip-linux-x86_64.tar.gz

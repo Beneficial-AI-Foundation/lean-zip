@@ -104,12 +104,33 @@ termination_by maxLen - i
 `UInt64` words and testing them for equality; on a full-word match it advances
 eight. These lemmas prove it computes the same count as the per-byte `goU`
 (hence `go`). The chaining happens at the `Nat` `go` level, where offsets are
-plain `Nat`; the word-equality → byte-equality step is `bv_decide` over the
-`ugetUInt64LE` recombination. -/
+plain `Nat`; the word-equality → byte-equality step reads each byte back out of
+the `ugetUInt64LE` recombination. -/
+
+/-- Reading byte `k` back out of a little-endian eight-byte recombination. -/
+private theorem UInt64.recomb8LE_byte (a0 a1 a2 a3 a4 a5 a6 a7 : UInt8) :
+    let w := a0.toUInt64 ||| (a1.toUInt64 <<< 8) ||| (a2.toUInt64 <<< 16) |||
+      (a3.toUInt64 <<< 24) ||| (a4.toUInt64 <<< 32) ||| (a5.toUInt64 <<< 40) |||
+      (a6.toUInt64 <<< 48) ||| (a7.toUInt64 <<< 56)
+    w.toUInt8 = a0 ∧ (w >>> 8).toUInt8 = a1 ∧ (w >>> 16).toUInt8 = a2 ∧
+      (w >>> 24).toUInt8 = a3 ∧ (w >>> 32).toUInt8 = a4 ∧
+      (w >>> 40).toUInt8 = a5 ∧ (w >>> 48).toUInt8 = a6 ∧
+      (w >>> 56).toUInt8 = a7 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    (apply UInt8.eq_of_bits; simp [Nat.forall_lt_succ_right])
+
+/-- Reading byte `k` back out of a little-endian four-byte recombination. -/
+private theorem UInt32.recomb4LE_byte (a0 a1 a2 a3 : UInt8) :
+    let w := a0.toUInt32 ||| (a1.toUInt32 <<< 8) ||| (a2.toUInt32 <<< 16) |||
+      (a3.toUInt32 <<< 24)
+    w.toUInt8 = a0 ∧ (w >>> 8).toUInt8 = a1 ∧ (w >>> 16).toUInt8 = a2 ∧
+      (w >>> 24).toUInt8 = a3 := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+    (apply UInt8.eq_of_bits; simp [Nat.forall_lt_succ_right])
 
 /-- Little-endian eight-byte recombination is injective in each byte: two words
     built from `a0..a7` and `b0..b7` are equal only if every byte agrees. The
-    shift amounts are disjoint, so `bv_decide` closes each component. -/
+    shift amounts are disjoint, so each byte can be read back. -/
 theorem UInt64.recomb8LE_inj
     (a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 : UInt8)
     (h : (a0.toUInt64 ||| (a1.toUInt64 <<< 8) ||| (a2.toUInt64 <<< 16) |||
@@ -120,7 +141,11 @@ theorem UInt64.recomb8LE_inj
           (b6.toUInt64 <<< 48) ||| (b7.toUInt64 <<< 56))) :
     a0 = b0 ∧ a1 = b1 ∧ a2 = b2 ∧ a3 = b3 ∧
     a4 = b4 ∧ a5 = b5 ∧ a6 = b6 ∧ a7 = b7 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> bv_decide
+  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7⟩ := UInt64.recomb8LE_byte a0 a1 a2 a3 a4 a5 a6 a7
+  obtain ⟨q0, q1, q2, q3, q4, q5, q6, q7⟩ := UInt64.recomb8LE_byte b0 b1 b2 b3 b4 b5 b6 b7
+  rw [h] at p0 p1 p2 p3 p4 p5 p6 p7
+  exact ⟨p0.symm.trans q0, p1.symm.trans q1, p2.symm.trans q2, p3.symm.trans q3,
+    p4.symm.trans q4, p5.symm.trans q5, p6.symm.trans q6, p7.symm.trans q7⟩
 
 /-- Equal `ugetUInt64LE` words at `o1` and `o2` mean the eight bytes at each
     offset agree pointwise. -/
@@ -162,7 +187,32 @@ theorem UInt32.recomb4LE_xor_low24_eq_zero_iff
         (b0.toUInt32 ||| (b1.toUInt32 <<< 8) ||| (b2.toUInt32 <<< 16) |||
           (b3.toUInt32 <<< 24))) &&& 0x00FFFFFF) = 0) ↔
       a0 = b0 ∧ a1 = b1 ∧ a2 = b2 := by
-  bv_decide
+  constructor
+  · intro h
+    obtain ⟨p0, p1, p2, -⟩ := UInt32.recomb4LE_byte a0 a1 a2 a3
+    obtain ⟨q0, q1, q2, -⟩ := UInt32.recomb4LE_byte b0 b1 b2 b3
+    generalize a0.toUInt32 ||| (a1.toUInt32 <<< 8) ||| (a2.toUInt32 <<< 16) |||
+      (a3.toUInt32 <<< 24) = x at h p0 p1 p2
+    generalize b0.toUInt32 ||| (b1.toUInt32 <<< 8) ||| (b2.toUInt32 <<< 16) |||
+      (b3.toUInt32 <<< 24) = y at h q0 q1 q2
+    have hxy : x &&& 0x00FFFFFF = y &&& 0x00FFFFFF := by
+      have hb : ∀ i, i < 32 → ((x ^^^ y) &&& 0x00FFFFFF).toBitVec.getLsbD i = false := by
+        rw [h]; simp
+      apply UInt32.eq_of_bits
+      simp [Nat.forall_lt_succ_right] at hb ⊢
+      simp [hb]
+    have hlow : ∀ z : UInt32, (z &&& 0x00FFFFFF).toUInt8 = z.toUInt8 ∧
+        ((z &&& 0x00FFFFFF) >>> 8).toUInt8 = (z >>> 8).toUInt8 ∧
+        ((z &&& 0x00FFFFFF) >>> 16).toUInt8 = (z >>> 16).toUInt8 := by
+      intro z
+      refine ⟨?_, ?_, ?_⟩ <;> (apply UInt8.eq_of_bits; simp [Nat.forall_lt_succ_right])
+    obtain ⟨x0, x1, x2⟩ := hlow x
+    obtain ⟨y0, y1, y2⟩ := hlow y
+    rw [← p0, ← p1, ← p2, ← q0, ← q1, ← q2, ← x0, ← x1, ← x2, hxy, y0, y1, y2]
+    exact ⟨rfl, rfl, rfl⟩
+  · rintro ⟨rfl, rfl, rfl⟩
+    apply UInt32.eq_of_bits
+    simp [Nat.forall_lt_succ_right]
 
 /-- Wide-load spelling of `UInt32.recomb4LE_xor_low24_eq_zero_iff`. -/
 theorem ByteArray.ugetUInt32LE_xor_low24_eq_zero_iff
@@ -190,7 +240,15 @@ theorem UInt32.recomb4LE_xor_eq_zero_iff
         (b0.toUInt32 ||| (b1.toUInt32 <<< 8) ||| (b2.toUInt32 <<< 16) |||
           (b3.toUInt32 <<< 24))) = 0) ↔
       a0 = b0 ∧ a1 = b1 ∧ a2 = b2 ∧ a3 = b3 := by
-  bv_decide
+  rw [UInt32.xor_eq_zero_iff]
+  constructor
+  · intro h
+    obtain ⟨p0, p1, p2, p3⟩ := UInt32.recomb4LE_byte a0 a1 a2 a3
+    obtain ⟨q0, q1, q2, q3⟩ := UInt32.recomb4LE_byte b0 b1 b2 b3
+    rw [h] at p0 p1 p2 p3
+    exact ⟨p0.symm.trans q0, p1.symm.trans q1, p2.symm.trans q2, p3.symm.trans q3⟩
+  · rintro ⟨rfl, rfl, rfl, rfl⟩
+    rfl
 
 /-- Wide-load spelling of `UInt32.recomb4LE_xor_eq_zero_iff`. -/
 theorem ByteArray.ugetUInt32LE_xor_eq_zero_iff
@@ -214,8 +272,8 @@ On a word mismatch `goUW` returns `i + (ctz (w1 ^^^ w2) >>> 3)` — the first
 differing byte located directly from the trailing-zero count of the XOR, with no
 re-scan. These lemmas prove that offset is exactly the first index at which the
 two eight-byte windows disagree, so `go` (the per-byte loop) stops there too. The
-byte-level facts are `bv_decide` over the `ugetUInt64LE` recombination and
-`BitVec.ctz`. -/
+byte-level facts read bytes back out of the `ugetUInt64LE` recombination and use
+the defining properties of `BitVec.ctz`. -/
 
 /-- `ctz x >>> 3` (the byte index of the lowest set bit) is below 8 for nonzero
     `x`: `ctz x < 64`, and dividing by eight keeps it under eight. -/
@@ -229,11 +287,54 @@ theorem BitVec.ctz_ushiftRight3_lt_eight (D : BitVec 64) (h : D ≠ 0#64) :
   have h3 : (3#64 : BitVec 64).toNat = 3 := by decide
   rw [h2, h3, Nat.shiftRight_eq_div_pow]; omega
 
+/-- Byte `n` of two words against the trailing-zero count of their XOR: the bytes agree when the
+    count lies beyond byte `n`, and differ when the count falls inside it. -/
+private theorem UInt64.ctz_xor_byte {x y s : UInt64} {a b : UInt8} {n : Nat} (hn : n < 8)
+    (hs : s.toNat = 8 * n) (ha : (x >>> s).toUInt8 = a) (hb : (y >>> s).toUInt8 = b) :
+    (BitVec.ofNat 64 n < BitVec.ctz (x ^^^ y).toBitVec >>> 3#64 → a = b) ∧
+    (BitVec.ctz (x ^^^ y).toBitVec >>> 3#64 = BitVec.ofNat 64 n → a ≠ b) := by
+  have bit : ∀ (w : UInt64) (c : UInt8), (w >>> s).toUInt8 = c → ∀ i, i < 8 →
+      w.toBitVec.getLsbD (8 * n + i) = c.toBitVec.getLsbD i := by
+    intro w c h i hi
+    subst h
+    rw [← BitVec.testBit_toNat, ← BitVec.testBit_toNat]
+    show w.toNat.testBit (8 * n + i) = ((w >>> s).toUInt8).toNat.testBit i
+    rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, hs, Nat.mod_eq_of_lt (show 8 * n < 64 by omega),
+      Nat.testBit_mod_two_pow, Nat.testBit_shiftRight]
+    simp only [hi, decide_true, Bool.true_and]
+  have hxor : ∀ i, i < 8 → (x ^^^ y).toBitVec.getLsbD (8 * n + i) =
+      (a.toBitVec.getLsbD i ^^ b.toBitVec.getLsbD i) := by
+    intro i hi
+    rw [UInt64.toBitVec_xor, BitVec.getLsbD_xor, bit x a ha i hi, bit y b hb i hi]
+  have hshift : (BitVec.ctz (x ^^^ y).toBitVec >>> 3#64).toNat =
+      (BitVec.ctz (x ^^^ y).toBitVec).toNat / 8 := by
+    rw [BitVec.ushiftRight_eq', BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+    rfl
+  have hofNat : (BitVec.ofNat 64 n).toNat = n := by
+    rw [BitVec.toNat_ofNat]; omega
+  constructor
+  · intro h
+    rw [BitVec.lt_def, hofNat, hshift] at h
+    apply UInt8.eq_of_bits
+    intro i hi
+    have hz := BitVec.getLsbD_false_of_lt_ctz (x := (x ^^^ y).toBitVec) (i := 8 * n + i) (by omega)
+    rw [hxor i hi] at hz
+    simpa using hz
+  · intro h hab
+    have h' := congrArg BitVec.toNat h
+    rw [hofNat, hshift] at h'
+    have hne : (x ^^^ y).toBitVec ≠ 0#64 :=
+      BitVec.ctz_lt_iff_ne_zero.mp (BitVec.lt_def.mpr (show _ < 64 by omega))
+    have hone := BitVec.getLsbD_true_ctz_of_ne_zero hne
+    rw [show (BitVec.ctz (x ^^^ y).toBitVec).toNat =
+        8 * n + ((BitVec.ctz (x ^^^ y).toBitVec).toNat - 8 * n) from by omega,
+      hxor _ (by omega), hab, Bool.xor_self] at hone
+    exact Bool.false_ne_true hone
+
 /-- For the XOR `D` of two little-endian eight-byte recombinations, the byte index
     `ctz D >>> 3` marks the first disagreement: every byte strictly before it
     agrees (prefix conjuncts) and the byte at it differs (mismatch conjuncts).
-    Each component is a `bv_decide` bit-blast of `ctz`, the shift, and the
-    recombination. -/
+    Each component is `ctz_xor_byte` on one byte of the recombination. -/
 theorem UInt64.recomb8LE_ctz
     (a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) (D : BitVec 64)
     (hD : D = ((a0.toUInt64 ||| a1.toUInt64 <<< 8 ||| a2.toUInt64 <<< 16 ||| a3.toUInt64 <<< 24 |||
@@ -249,7 +350,20 @@ theorem UInt64.recomb8LE_ctz
     (BitVec.ctz D >>> 3#64 = 4#64 → a4 ≠ b4) ∧ (BitVec.ctz D >>> 3#64 = 5#64 → a5 ≠ b5) ∧
     (BitVec.ctz D >>> 3#64 = 6#64 → a6 ≠ b6) ∧ (BitVec.ctz D >>> 3#64 = 7#64 → a7 ≠ b7) := by
   subst hD
-  refine ⟨?_,?_,?_,?_,?_,?_,?_, ?_,?_,?_,?_,?_,?_,?_,?_⟩ <;> bv_decide
+  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7⟩ := UInt64.recomb8LE_byte a0 a1 a2 a3 a4 a5 a6 a7
+  obtain ⟨q0, q1, q2, q3, q4, q5, q6, q7⟩ := UInt64.recomb8LE_byte b0 b1 b2 b3 b4 b5 b6 b7
+  have c0 := UInt64.ctz_xor_byte (n := 0) (s := 0) (by decide) (by decide)
+    ((congrArg UInt64.toUInt8 UInt64.shiftRight_zero).trans p0)
+    ((congrArg UInt64.toUInt8 UInt64.shiftRight_zero).trans q0)
+  have c1 := UInt64.ctz_xor_byte (n := 1) (by decide) (by decide) p1 q1
+  have c2 := UInt64.ctz_xor_byte (n := 2) (by decide) (by decide) p2 q2
+  have c3 := UInt64.ctz_xor_byte (n := 3) (by decide) (by decide) p3 q3
+  have c4 := UInt64.ctz_xor_byte (n := 4) (by decide) (by decide) p4 q4
+  have c5 := UInt64.ctz_xor_byte (n := 5) (by decide) (by decide) p5 q5
+  have c6 := UInt64.ctz_xor_byte (n := 6) (by decide) (by decide) p6 q6
+  have c7 := UInt64.ctz_xor_byte (n := 7) (by decide) (by decide) p7 q7
+  exact ⟨c0.1, c1.1, c2.1, c3.1, c4.1, c5.1, c6.1,
+    c0.2, c1.2, c2.2, c3.2, c4.2, c5.2, c6.2, c7.2⟩
 
 /-- Cast a `Nat` `<` on `(ctz D >>> 3).toNat` to the `BitVec` order the
     `recomb8LE_ctz` prefix conjuncts expect. -/
@@ -280,10 +394,7 @@ theorem ByteArray.ugetUInt64LE_ctz_first_diff (data : ByteArray) (o1 o2 : USize)
   have hkD : k = (BitVec.ctz D >>> 3#64).toNat := hk
   have hDne : D ≠ 0#64 := by
     rw [hDdef, ne_eq, ← UInt64.toBitVec_zero, UInt64.toBitVec_inj]
-    revert hne
-    generalize data.ugetUInt64LE o1 hw1 = x
-    generalize data.ugetUInt64LE o2 hw2 = y
-    intro hne; bv_decide
+    exact fun h => hne (UInt64.xor_eq_zero_iff.mp h)
   have hk8 : k < 8 := by rw [hkD]; exact BitVec.ctz_ushiftRight3_lt_eight D hDne
   have hDrec := hDdef
   simp only [ByteArray.ugetUInt64LE] at hDrec

@@ -58,9 +58,7 @@ does not start with 1F 8B), the unpacker returns a result exactly when the eight
 present and hold the CRC-32 and the length of that output, and the result is then that output and
 nothing else. This spec does not describe files with several members beyond the first two parts.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 59 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1952 section 2.3 (member format: header, compressed blocks, CRC32, ISIZE),
 section 2.3.1 (CRC32 is the CRC-32 of the uncompressed data and ISIZE its size modulo 2^32) and

@@ -19,14 +19,35 @@ the matcher contracts used by `deflateRaw`.
 
 namespace Zip.Native.Deflate
 
+/-! A packed counter is a quotient and a remainder of its word, which turns the
+field equalities below into linear arithmetic over `Nat`. -/
+
+private theorem splitField15_toNat (w s : UInt64) (hs : s.toNat < 64) :
+    (splitField15 w s).toNat = w.toNat / 2 ^ s.toNat % 2 ^ 15 := by
+  unfold splitField15
+  rw [UInt64.toNat_and, UInt64.toNat_shiftRight, Nat.mod_eq_of_lt hs, Nat.shiftRight_eq_div_pow,
+    ← Nat.and_two_pow_sub_one_eq_mod]
+  rfl
+
+private theorem splitField20_toNat (w s : UInt64) (hs : s.toNat < 64) :
+    (splitField20 w s).toNat = w.toNat / 2 ^ s.toNat % 2 ^ 20 := by
+  unfold splitField20
+  rw [UInt64.toNat_and, UInt64.toNat_shiftRight, Nat.mod_eq_of_lt hs, Nat.shiftRight_eq_div_pow,
+    ← Nat.and_two_pow_sub_one_eq_mod]
+  rfl
+
+private theorem splitField15_lt (w s : UInt64) : splitField15 w s < 0x8000 :=
+  UInt64.and_lt_of_lt (by decide)
+
 private theorem splitField15_add0 (w : UInt64)
     (h : splitField15 w 0 < 0x7FFF) :
     splitField15 (w + 1) 0 = splitField15 w 0 + 1 ∧
     splitField15 (w + 1) 15 = splitField15 w 15 ∧
     splitField15 (w + 1) 30 = splitField15 w 30 ∧
     splitField15 (w + 1) 45 = splitField15 w 45 := by
-  unfold splitField15 at *
-  bv_decide
+  rw [UInt64.lt_iff_toNat_lt, splitField15_toNat _ _ (by decide)] at h
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt64.toNat_inj.mp <;>
+    simp [splitField15_toNat, UInt64.toNat_add] at h ⊢ <;> omega
 
 private theorem splitField15_add15 (w : UInt64)
     (h : splitField15 w 15 < 0x7FFF) :
@@ -34,8 +55,9 @@ private theorem splitField15_add15 (w : UInt64)
     splitField15 (w + ((1 : UInt64) <<< 15)) 15 = splitField15 w 15 + 1 ∧
     splitField15 (w + ((1 : UInt64) <<< 15)) 30 = splitField15 w 30 ∧
     splitField15 (w + ((1 : UInt64) <<< 15)) 45 = splitField15 w 45 := by
-  unfold splitField15 at *
-  bv_decide
+  rw [UInt64.lt_iff_toNat_lt, splitField15_toNat _ _ (by decide)] at h
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt64.toNat_inj.mp <;>
+    simp [splitField15_toNat, UInt64.toNat_add] at h ⊢ <;> omega
 
 private theorem splitField15_add30 (w : UInt64)
     (h : splitField15 w 30 < 0x7FFF) :
@@ -43,8 +65,9 @@ private theorem splitField15_add30 (w : UInt64)
     splitField15 (w + ((1 : UInt64) <<< 30)) 15 = splitField15 w 15 ∧
     splitField15 (w + ((1 : UInt64) <<< 30)) 30 = splitField15 w 30 + 1 ∧
     splitField15 (w + ((1 : UInt64) <<< 30)) 45 = splitField15 w 45 := by
-  unfold splitField15 at *
-  bv_decide
+  rw [UInt64.lt_iff_toNat_lt, splitField15_toNat _ _ (by decide)] at h
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt64.toNat_inj.mp <;>
+    simp [splitField15_toNat, UInt64.toNat_add] at h ⊢ <;> omega
 
 private theorem splitField15_add45 (w : UInt64)
     (h : splitField15 w 45 < 0x7FFF) :
@@ -52,34 +75,38 @@ private theorem splitField15_add45 (w : UInt64)
     splitField15 (w + ((1 : UInt64) <<< 45)) 15 = splitField15 w 15 ∧
     splitField15 (w + ((1 : UInt64) <<< 45)) 30 = splitField15 w 30 ∧
     splitField15 (w + ((1 : UInt64) <<< 45)) 45 = splitField15 w 45 + 1 := by
-  unfold splitField15 at *
-  bv_decide
+  rw [UInt64.lt_iff_toNat_lt, splitField15_toNat _ _ (by decide)] at h
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt64.toNat_inj.mp <;>
+    simp [splitField15_toNat, UInt64.toNat_add] at h ⊢ <;> omega
 
 private theorem splitField20_merge3 (o q0 q1 q2 : UInt64)
     (h0 : splitField20 o 0 + q0 < 0x100000)
     (h1 : splitField20 o 20 + q1 < 0x100000)
     (h2 : splitField20 o 40 + q2 < 0x100000)
-    (hq0 : q0 < 0x8000) (hq1 : q1 < 0x8000) (hq2 : q2 < 0x8000) :
+    (hq0 : q0 < 0x8000) (hq1 : q1 < 0x8000) (_hq2 : q2 < 0x8000) :
     splitField20 (o + q0 + (q1 <<< 20) + (q2 <<< 40)) 0 =
         splitField20 o 0 + q0 ∧
     splitField20 (o + q0 + (q1 <<< 20) + (q2 <<< 40)) 20 =
         splitField20 o 20 + q1 ∧
     splitField20 (o + q0 + (q1 <<< 20) + (q2 <<< 40)) 40 =
         splitField20 o 40 + q2 := by
-  unfold splitField20 at *
-  bv_decide
+  rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_add, splitField20_toNat _ _ (by decide)] at h0 h1 h2
+  rw [UInt64.lt_iff_toNat_lt] at hq0 hq1
+  refine ⟨?_, ?_, ?_⟩ <;> apply UInt64.toNat_inj.mp <;>
+    simp [splitField20_toNat, UInt64.toNat_add, Nat.shiftLeft_eq] at h0 h1 h2 hq0 hq1 ⊢ <;>
+    omega
 
 private theorem splitField20_merge0 (o q : UInt64)
     (h : splitField20 o 0 + q < 0x100000) :
     splitField20 (o + q) 0 = splitField20 o 0 + q := by
-  unfold splitField20 at *
-  bv_decide
+  rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_add, splitField20_toNat _ _ (by decide)] at h
+  apply UInt64.toNat_inj.mp
+  simp [splitField20_toNat, UInt64.toNat_add] at h ⊢
+  omega
 
 private theorem splitField15_toNat_lt (w shift : UInt64) :
     (splitField15 w shift).toNat < 32768 := by
-  have h : splitField15 w shift < 32768 := by
-    unfold splitField15
-    bv_decide
+  have h : splitField15 w shift < 32768 := UInt64.and_lt_of_lt (by decide)
   have hn := UInt64.lt_iff_toNat_lt.mp h
   have hc : (32768 : UInt64).toNat = 32768 := by decide
   rw [hc] at hn
@@ -87,9 +114,7 @@ private theorem splitField15_toNat_lt (w shift : UInt64) :
 
 private theorem splitField20_toNat_lt (w shift : UInt64) :
     (splitField20 w shift).toNat < 1048576 := by
-  have h : splitField20 w shift < 1048576 := by
-    unfold splitField20
-    bv_decide
+  have h : splitField20 w shift < 1048576 := UInt64.and_lt_of_lt (by decide)
   have hn := UInt64.lt_iff_toNat_lt.mp h
   have hc : (1048576 : UInt64).toNat = 1048576 := by decide
   rw [hc] at hn
@@ -174,25 +199,19 @@ private theorem splitUnpack20_merge
     (splitField20_sum_lt _ _ hoA0 hnA0 h0)
     (splitField20_sum_lt _ _ hoA20 hnA15 h1)
     (splitField20_sum_lt _ _ hoA40 hnA30 h2)
-    (by unfold splitField15; bv_decide)
-    (by unfold splitField15; bv_decide)
-    (by unfold splitField15; bv_decide)
+    (splitField15_lt _ _) (splitField15_lt _ _) (splitField15_lt _ _)
   have hfB := splitField20_merge3 oB (splitField15 nA 45)
     (splitField15 nB 0) (splitField15 nB 15)
     (splitField20_sum_lt _ _ hoB0 hnA45 h3)
     (splitField20_sum_lt _ _ hoB20 hnB0 h4)
     (splitField20_sum_lt _ _ hoB40 hnB15 h5)
-    (by unfold splitField15; bv_decide)
-    (by unfold splitField15; bv_decide)
-    (by unfold splitField15; bv_decide)
+    (splitField15_lt _ _) (splitField15_lt _ _) (splitField15_lt _ _)
   have hfC := splitField20_merge3 oC (splitField15 nB 30)
     (splitField15 nB 45) (splitField15 nC 0)
     (splitField20_sum_lt _ _ hoC0 hnB30 h6)
     (splitField20_sum_lt _ _ hoC20 hnB45 h7)
     (splitField20_sum_lt _ _ hoC40 hnC0 h8)
-    (by unfold splitField15; bv_decide)
-    (by unfold splitField15; bv_decide)
-    (by unfold splitField15; bv_decide)
+    (splitField15_lt _ _) (splitField15_lt _ _) (splitField15_lt _ _)
   have hfD := splitField20_merge0 oD (splitField15 nC 15)
     (splitField20_sum_lt _ _ hoD0 hnC15 h9)
   have hu0 := splitToUSize_add_small _ _ hoA0 hnA0
@@ -223,7 +242,8 @@ private theorem splitPackedClass_eq (w : UInt32) :
         (((w >>> (5 : UInt32)) &&& (6 : UInt32)) ||| (w &&& (1 : UInt32))) =
           ((((w.toUInt8 >>> (5 : UInt8)) &&& (6 : UInt8)) |||
             (w.toUInt8 &&& (1 : UInt8))).toUInt32) := by
-        bv_decide
+        apply UInt32.eq_of_bits
+        simp [Nat.forall_lt_succ_right, -UInt32.toUInt32_toUInt8]
     rw [UInt64.toNat_toUSize, UInt32.toNat_toUInt64, heq,
       UInt8.toNat_toUInt32]
     apply Nat.mod_eq_of_lt
@@ -236,7 +256,11 @@ private theorem splitPackedClass_lt (w : UInt32) :
         (((w >>> 5) &&& 6) ||| (w &&& 1)).toUInt64
       else if ((w >>> 16) &&& 0x7FFF) ≥ 9 then 9 else 8) < 10 := by
   split
-  · bv_decide
+  · rw [UInt64.lt_iff_toNat_lt, UInt32.toNat_toUInt64, UInt32.toNat_or, UInt32.toNat_and,
+      UInt32.toNat_and]
+    exact Nat.lt_trans (Nat.or_lt_two_pow (n := 3)
+      (Nat.lt_of_le_of_lt Nat.and_le_right (by decide))
+      (Nat.lt_of_le_of_lt Nat.and_le_right (by decide))) (by decide)
   · split <;> simp_all
 
 private theorem splitField15_toUSize_toNat (w shift : UInt64) :
@@ -528,7 +552,11 @@ private theorem splitUnpack15_bump (cls a b c : UInt64)
     have hf := splitField15_add0 c h8
     simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1, hu8,
       ← USize.toNat_inj]
-  have hc9 : cls = 9 := by bv_decide
+  have hc9 : cls = 9 := by
+    rw [UInt64.lt_iff_toNat_lt] at hc
+    simp only [← UInt64.toNat_inj] at hc0 hc1 hc2 hc3 hc4 hc5 hc6 hc7 hc8 ⊢
+    simp at hc hc0 hc1 hc2 hc3 hc4 hc5 hc6 hc7 hc8 ⊢
+    omega
   subst cls
   have hf := splitField15_add15 c h9
   simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1, hu9,

@@ -25,9 +25,7 @@ declaring 287 or 288 literal/length codes (RFC 1951 section 3.2.7 gives the rang
 dynamic headers declaring 31 or 32 distance codes. This list comes from those tests and is not part
 of the statement.
 
-Trust: besides Lean's kernel and its three standard axioms, this proof relies on 2 bv_decide axioms
-(bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
-the kernel). The project accepts them as trusted; verification.json lists each one.
+Trust: only Lean's kernel and its three standard axioms.
 
 RFC reference: RFC 1951 section 3.2 (the compressed block format, sections 3.2.3 to 3.2.7), which
 the formal model transcribes, and section 1.4 (a compliant decompressor must accept and decompress

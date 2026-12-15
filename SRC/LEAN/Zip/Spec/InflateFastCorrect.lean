@@ -234,7 +234,7 @@ theorem ByteArray.getElem!_usetUInt64LE_at (a : ByteArray) (off : USize) (v : UI
   have hcases : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨
       k = 6 ∨ k = 7 := by omega
   rcases hcases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [Nat.toUInt64] <;> bv_decide
+    simp [Nat.toUInt64] <;> rfl
 
 /-- Extracting each byte from an eight-byte little-endian recombination returns
     the corresponding input byte. -/
@@ -247,7 +247,8 @@ theorem UInt64.recomb8LE_bytes (a0 a1 a2 a3 a4 a5 a6 a7 : UInt8) :
       (w >>> 40).toUInt8 = a5 ∧ (w >>> 48).toUInt8 = a6 ∧
       (w >>> 56).toUInt8 = a7 := by
   dsimp only
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> bv_decide
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    (apply UInt8.eq_of_bits; simp [Nat.forall_lt_succ_right])
 
 theorem ByteArray.ugetUInt64LE_byte (a : ByteArray) (off : USize)
     (h : off.toNat + 8 ≤ a.size) (k : Nat) (hk : k < 8) :
@@ -290,7 +291,7 @@ theorem UInt64.blendLE_byte (src dst : UInt64) (len k : Nat)
       k = 6 ∨ k = 7 := by omega
   rcases hlcases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     rcases hkcases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp [Nat.toUInt64] <;> bv_decide
+      (apply UInt8.eq_of_bits; simp [Nat.toUInt64, Nat.forall_lt_succ_right])
 
 /-- Content preservation below the cursor: `copyWithinAtGo` starting at counter
     `k` only writes positions `≥ destOff + k`, so positions `< destOff + k`

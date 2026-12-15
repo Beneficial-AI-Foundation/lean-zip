@@ -43,8 +43,10 @@ theorem ByteArray.ugetUInt64LE_usetUInt64LE_same (a : ByteArray) (off : USize)
       rw [size_usetUInt64LE]
       exact h) = v := by
   simp [ByteArray.ugetUInt64LE, ByteArray.usetUInt64LE,
-    ByteArray.getElem_eq_getElem_data, ByteArray.data_set, Array.getElem_set]
-  bv_decide
+    ByteArray.getElem_eq_getElem_data, ByteArray.data_set, Array.getElem_set,
+    -UInt64.toUInt64_toUInt8]
+  apply UInt64.eq_of_bits
+  simp [Nat.forall_lt_succ_right, -UInt64.toUInt64_toUInt8]
 
 theorem ByteArray.ugetUInt64LE_usetUInt64LE_disjoint (a : ByteArray)
     (writeOff readOff : USize) (v : UInt64)
@@ -65,8 +67,10 @@ theorem ByteArray.ugetUInt32LE_usetUInt32LE_same (a : ByteArray) (off : USize)
       rw [size_usetUInt32LE]
       exact h) = v := by
   simp [ByteArray.ugetUInt32LE, ByteArray.usetUInt32LE,
-    ByteArray.getElem_eq_getElem_data, ByteArray.data_set, Array.getElem_set]
-  bv_decide
+    ByteArray.getElem_eq_getElem_data, ByteArray.data_set, Array.getElem_set,
+    -UInt32.toUInt32_toUInt8]
+  apply UInt32.eq_of_bits
+  simp [Nat.forall_lt_succ_right, -UInt32.toUInt32_toUInt8]
 
 theorem ByteArray.ugetUInt32LE_usetUInt32LE_disjoint (a : ByteArray)
     (writeOff readOff : USize) (v : UInt32)
@@ -261,10 +265,18 @@ private theorem directRefWord_fields (l d : UInt32)
     ¬(w &&& ((1 : UInt32) <<< 31) = 0) ∧
       ((w >>> 16) &&& 0x7FFF) = l ∧
       (w &&& 0xFFFF) = d := by
-  dsimp only
-  constructor
-  · bv_decide
-  · constructor <;> bv_decide
+  have hlb := UInt32.getElem_toBitVec_of_lt (n := 15)
+    (Nat.lt_of_le_of_lt (UInt32.le_iff_toNat_le.mp hl) (by decide))
+  have hdb := UInt32.getElem_toBitVec_of_lt (n := 16)
+    (Nat.lt_of_le_of_lt (UInt32.le_iff_toNat_le.mp hd) (by decide))
+  refine ⟨?_, ?_, ?_⟩
+  · intro h
+    have h31 := congrArg (fun w : UInt32 => w.toBitVec.getLsbD 31) h
+    simp at h31
+  · apply UInt32.eq_of_bits
+    simp [Nat.forall_lt_succ_right, hlb, hdb]
+  · apply UInt32.eq_of_bits
+    simp [Nat.forall_lt_succ_right, hdb]
 
 /-- Reading the aligned bin just incremented by the wide counter store. -/
 theorem getFusedFreqBytes_bump_same (f : FusedFreqBytes) (idx : Nat)
@@ -1650,7 +1662,9 @@ theorem lz77ChainIterPMergedFNU_eq (data : ByteArray)
 /-- A packed literal token has the tag bit clear. -/
 theorem packTok_literal_tag (b : UInt8) :
     packTok (.literal b) &&& ((1 : UInt32) <<< 31) = 0 := by
-  simp only [packTok]; bv_decide
+  simp only [packTok]
+  apply UInt32.eq_of_bits
+  simp [Nat.forall_lt_succ_right]
 
 /-- A packed reference token has the tag bit set. -/
 theorem packTok_reference_tag (len dist : Nat) :
@@ -1658,7 +1672,9 @@ theorem packTok_reference_tag (len dist : Nat) :
   simp only [packTok]
   generalize len.toUInt32 = l
   generalize dist.toUInt32 = d
-  bv_decide
+  intro h
+  have h31 := congrArg (fun w : UInt32 => w.toBitVec.getLsbD 31) h
+  simp at h31
 
 /-- `acc.push w` as an append, so the `litDeltaP`/`distDeltaP` append lemmas apply. -/
 theorem push_eq_append (acc : Array UInt32) (w : UInt32) : acc.push w = acc ++ #[w] := by

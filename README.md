@@ -22,14 +22,10 @@ condition), and on more than 1,100 theorems across ~32k lines of proof in
 [`Zip/Spec/`](SRC/LEAN/Zip/Spec). There are no `sorry`s, and CI re-checks the proofs on every
 change.
 
-What the proof trusts: the Lean kernel, and also Lean's compiler and its `bv_decide` checker
-(bit-vector lemmas are proved by `bv_decide` in 78 places in the library and 8 in its
-dependency lean-zip-common; it records its results as axioms instead of kernel-checked proofs.
-The project accepts these as trusted, each spec's description says how many its proof relies
-on, and [`verification.json`](verification.json) lists all 162), and the twelve C primitives,
-which are assumed to behave like their Lean reference bodies. The
-details are in
-[the Correctness README](SRC/LEAN/SPEC/ZipSpec/SPECS_FOR_HUMANS/Correctness/README.md).
+What the proof trusts: the Lean kernel with its three standard axioms
+([`verification.json`](verification.json) is the record of that check), and the twelve C
+primitives, which are assumed to behave like their Lean reference bodies. The details
+are in [the Correctness README](SRC/LEAN/SPEC/ZipSpec/SPECS_FOR_HUMANS/Correctness/README.md).
 
 Astonishingly, both the implementation, and the verification, are written
 entirely by loosely supervised AIs: coding agents claimed issues, worked in
@@ -180,7 +176,7 @@ result as the reference decoder and also undoes `deflateRaw`
 CRC-32 and Adler-32 have verified implementations too
 ([`Zip.Native.Crc32`](SRC/LEAN/Zip/Native/Crc32.lean),
 [`Zip.Native.Adler32`](SRC/LEAN/Zip/Native/Adler32.lean)), each proved equal to its
-specification (the CRC-32 proof uses `bv_decide`, see above).
+specification.
 
 ## Downloads
 

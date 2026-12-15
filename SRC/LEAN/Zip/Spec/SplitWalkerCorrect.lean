@@ -17,19 +17,17 @@ theorem splitEndBlockCheckN_eq
 theorem splitTokenClassP_lt (w : UInt32) : splitTokenClassP w < 10 := by
   unfold splitTokenClassP splitNumLiteralClasses
   split
-  · have h1 :
-        (((w.toUInt8 >>> 5) &&& 6) ||| (w.toUInt8 &&& 1)) < (10 : UInt8) := by
-        bv_decide
-    have h2 : (10 : UInt8).toNat = 10 := by decide
-    have := UInt8.lt_iff_toNat_lt.mp h1
-    omega
+  · rw [UInt8.toNat_or, UInt8.toNat_and, UInt8.toNat_and]
+    exact Nat.lt_trans (Nat.or_lt_two_pow (n := 3)
+      (Nat.lt_of_le_of_lt Nat.and_le_right (by decide))
+      (Nat.lt_of_le_of_lt Nat.and_le_right (by decide))) (by decide)
   · split <;> omega
 
 theorem splitTokenBytesP_lt (w : UInt32) : splitTokenBytesP w < 32768 := by
   unfold splitTokenBytesP
   split
   · omega
-  · have h1 : ((w >>> 16) &&& 0x7FFF) < (32768 : UInt32) := by bv_decide
+  · have h1 : ((w >>> 16) &&& 0x7FFF) < (32768 : UInt32) := UInt32.and_lt_of_lt (by decide)
     have h2 : (32768 : UInt32).toNat = 32768 := by decide
     have := UInt32.lt_iff_toNat_lt.mp h1
     omega
@@ -42,7 +40,8 @@ theorem splitTokenClassPU_toNat (w : UInt32) :
         (((w >>> (5 : UInt32)) &&& (6 : UInt32)) ||| (w &&& (1 : UInt32))) =
           ((((w.toUInt8 >>> (5 : UInt8)) &&& (6 : UInt8)) |||
             (w.toUInt8 &&& (1 : UInt8))).toUInt32) := by
-        bv_decide
+        apply UInt32.eq_of_bits
+        simp [Nat.forall_lt_succ_right, -UInt32.toUInt32_toUInt8]
     rw [heq, UInt32.toNat_toUSize, UInt8.toNat_toUInt32]
   · split <;> simp_all [UInt32.le_iff_toNat_le]
 

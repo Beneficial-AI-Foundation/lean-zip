@@ -167,7 +167,9 @@ theorem readBits_2_at_1 (data : ByteArray) (pos : Nat)
       show (Nat.toUInt32 2 : UInt32) = 2 from by decide,
       UInt32.shiftLeft_zero, UInt32.zero_or]
     generalize data[pos].toUInt32 = x
-    bv_decide
+    apply UInt32.toBitVec_inj.1
+    apply BitVec.eq_of_getLsbD_eq
+    simp [Nat.forall_lt_succ_right]
   · trivial
 
 /-! ## Helper lemmas for readUInt16LE and readBytes -/
@@ -185,11 +187,13 @@ theorem readUInt16LE_at_aligned (data : ByteArray) (pos : Nat)
 /-- LE encoding/decoding roundtrip for UInt16. -/
 theorem uint16_le_roundtrip (v : UInt16) :
     ((v &&& 0xFF).toUInt8).toUInt16 ||| (((v >>> 8) &&& 0xFF).toUInt8).toUInt16 <<< 8 = v := by
-  bv_decide
+  apply UInt16.toBitVec_inj.1
+  apply BitVec.eq_of_getLsbD_eq
+  simp [Nat.forall_lt_succ_right, -UInt16.toUInt16_toUInt8]
 
 /-- UInt16 XOR self-inverse: a ^^^ (a ^^^ 0xFFFF) = 0xFFFF. -/
 theorem uint16_xor_complement (a : UInt16) : a ^^^ (a ^^^ 0xFFFF) = 0xFFFF := by
-  bv_decide
+  rw [← UInt16.xor_assoc, UInt16.xor_self, UInt16.zero_xor]
 
 /-- Reading readBytes at byte-aligned position succeeds. -/
 theorem readBytes_at_aligned (data : ByteArray) (pos n : Nat)

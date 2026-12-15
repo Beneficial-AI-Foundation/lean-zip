@@ -36,7 +36,7 @@ The project's own conventions (build, proofs, specifications, tests, commits) ar
   build regenerates it and fails if it differs, so regenerate and commit it whenever a Lean
   file, SRC/LEAN/c, specs.csv or check_proofs.py changes.
 - Binaries are published only by VeriLib from a `v*` tag (.github/workflows/verilib-release.yml).
-  No GitHub Releases, and no build output is committed.
+  No GitHub Releases. The only committed build output is the Apple silicon Mac ZIP in `RELEASES/`.
 
 Commands (from `SRC/LEAN`):
 

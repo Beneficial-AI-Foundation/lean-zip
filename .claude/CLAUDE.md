@@ -81,4 +81,5 @@ Do NOT weaken a theorem statement just to make a proof easier.
 - Conventional prefixes: `feat:`, `fix:`, `refactor:`, `test:`, `doc:`,
   `chore:`, `perf:`
 - Each commit must compile and pass tests; no `sorry` on master
+  (except in `SRC/LEAN/SPEC/Challenge`, generated statements without proofs)
 - One logical change per commit

@@ -19,7 +19,7 @@ theorem zlib_decompress_compress (data : ByteArray) (level : UInt8)
 This theorem rests on lower level theorems about the DEFLATE algorithm,
 `inflate (deflateRaw data level) maxOutputSize = .ok data` (under the same size-limit
 condition), and on more than 1,100 theorems across ~32k lines of proof in
-[`Zip/Spec/`](SRC/LEAN/Zip/Spec). There are no `sorry`s, and CI re-checks the proofs on every
+[`Zip/Spec/`](SRC/LEAN/Zip/Spec). There are no `sorry`s in them, and CI re-checks the proofs on every
 change.
 
 What the proof trusts: the Lean kernel with its three standard axioms
@@ -248,7 +248,8 @@ The Lake project is in [`SRC/LEAN`](SRC/LEAN) (the VeriApps layout, see
 - [`Zip/Spec/`](SRC/LEAN/Zip/Spec): formal specifications and the correctness proofs
 - [`SPEC/`](SRC/LEAN/SPEC) and [`PROOF/`](SRC/LEAN/PROOF): the library's headline guarantees as
   named specs (`ZipSpec.<name>`) with one proof each (`ZipProofs.<name>`), listed in plain
-  English in [`specs.csv`](specs.csv)
+  English in [`specs.csv`](specs.csv); `SPEC/Challenge/` restates them, generated, without proofs
+  (`sorry`) for VeriLib's certificate, and nothing imports it
 - [`ZipTest/`](SRC/LEAN/ZipTest): unit tests for the native implementation
 - [`conformance/`](SRC/conformance): a dev-only sub-package testing the native
   codec against system zlib (via lean-zlib) — translation validation plus RFC

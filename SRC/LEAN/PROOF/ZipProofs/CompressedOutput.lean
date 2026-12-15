@@ -1,4 +1,5 @@
 import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.CompressedOutput
+import Zip.Spec.ContainerExact
 import Zip.Spec.ContainerProduction
 import Zip.Spec.DeflateRoundtrip
 
@@ -16,7 +17,7 @@ theorem deflate_output_is_one_valid_stream : ZipSpec.deflate_output_is_one_valid
   @Zip.Native.Deflate.isValidStreamFor_deflateRaw
 
 theorem gzip_output_layout : ZipSpec.gzip_output_layout :=
-  @Zip.Native.GzipEncode.compress_layout
+  @Zip.Native.GzipEncode.compress_layout_xfl
 
 theorem zlib_output_layout : ZipSpec.zlib_output_layout :=
   @Zip.Native.ZlibEncode.compress_layout

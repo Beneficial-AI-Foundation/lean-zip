@@ -33,7 +33,8 @@ def deflate_output_is_one_valid_stream : Prop :=
 /--PRIMARY SPEC
 Every gzip file the library writes consists of exactly three parts and nothing else: the ten header
 bytes 1F 8B 08 00 00 00 00 00 XFL FF (signature, DEFLATE method, no optional fields, no timestamp, a
-compression-level hint that depends on the level only, unknown operating system); the output of the
+compression-level hint XFL that is 00 at level 0, 04 at levels 1 to 4 and 02 at level 5 and above,
+unknown operating system); the output of the
 DEFLATE compressor; and eight trailer bytes holding the CRC-32 of the original data and then its
 length in bytes (the remainder after dividing by 2^32), each least significant byte first.
 
@@ -46,9 +47,10 @@ layout: ID1, ID2, CM, FLG, MTIME, XFL, OS, compressed blocks, CRC32, ISIZE), sec
 meaning of each field) and section 2.3.1.2 (what a compliant compressor must set).
 -/
 def gzip_output_layout : Prop :=
-  ∀ (level : UInt8), ∃ xfl : UInt8, ∀ (data : ByteArray),
+  ∀ (data : ByteArray) (level : UInt8),
     Zip.Native.GzipEncode.compress data level =
-      ByteArray.mk #[0x1f, 0x8b, 8, 0, 0, 0, 0, 0, xfl, 0xFF]
+      ByteArray.mk #[0x1f, 0x8b, 8, 0, 0, 0, 0, 0,
+          (if level = 0 then 0x00 else if 5 ≤ level then 0x02 else 0x04), 0xFF]
         ++ Zip.Native.Deflate.deflateRaw data level
         ++ ByteArray.mk #[
           (Crc32.Native.crc32 0 data &&& 0xFF).toUInt8,

@@ -14,7 +14,9 @@ namespace ZipSpec
 /--PRIMARY SPEC
 For any data and any compression level, the library's zlib unpacker (ZlibDecode.decompress, the one
 it ships) turns the zlib file that its zlib compressor (ZlibEncode.compress) makes back into exactly
-the original data, provided the unpacker's size limit is at least the size of the data.
+the original data, provided the unpacker's size limit is at least the size of the data. The same
+holds when the format is chosen for the caller: decompressAuto recognises the file as zlib and
+returns the original data.
 
 Trust: besides Lean's kernel and its three standard axioms, this proof relies on 97 bv_decide axioms
 (bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not with
@@ -26,14 +28,16 @@ must produce correct CMF, FLG and ADLER32, and a compliant decompressor must che
 def zlib_roundtrip : Prop :=
   ∀ (data : ByteArray) (level : UInt8) (maxOutputSize : Nat), data.size ≤ maxOutputSize →
     Zip.Native.ZlibDecode.decompress (Zip.Native.ZlibEncode.compress data level) maxOutputSize
-      = .ok data
+        = .ok data ∧
+      Zip.Native.decompressAuto (Zip.Native.compressAuto data .zlib level) maxOutputSize = .ok data
 
 /--PRIMARY SPEC
 For any data and any compression level, the library's gzip unpacker (GzipDecode.decompress, the one
 it ships) turns the gzip file that its gzip compressor (GzipEncode.compress) makes back into exactly
 the original data, provided the unpacker's size limit is at least the size of the data. Such a file
 has a single member and no optional header fields, so this spec does not cover how the unpacker
-handles several members or optional fields.
+handles several members or optional fields. The same holds when the format is chosen for the caller:
+decompressAuto recognises the file as gzip and returns the original data.
 
 Trust: besides Lean's kernel and its three standard axioms, this proof relies on 154 bv_decide
 axioms (bit-vector facts that Lean's bv_decide checked with compiled code and a SAT certificate, not
@@ -45,7 +49,8 @@ must write and a compliant decompressor must check).
 def gzip_roundtrip : Prop :=
   ∀ (data : ByteArray) (level : UInt8) (maxOutputSize : Nat), data.size ≤ maxOutputSize →
     Zip.Native.GzipDecode.decompress (Zip.Native.GzipEncode.compress data level) maxOutputSize
-      = .ok data
+        = .ok data ∧
+      Zip.Native.decompressAuto (Zip.Native.compressAuto data .gzip level) maxOutputSize = .ok data
 
 /--PRIMARY SPEC
 For any data, any compression level and any size hint, the library's DEFLATE decompressor
@@ -64,6 +69,6 @@ def deflate_roundtrip : Prop :=
   ∀ (data : ByteArray) (level : UInt8) (maxOutputSize sizeHint : Nat),
     data.size ≤ maxOutputSize →
       Zip.Native.Inflate.inflate (Zip.Native.Deflate.deflateRaw data level) maxOutputSize sizeHint
-        = .ok data
+      = .ok data
 
 end ZipSpec

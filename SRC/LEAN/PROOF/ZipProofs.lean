@@ -8,6 +8,7 @@ import PROOF.ZipProofs.GzipFormat
 import PROOF.ZipProofs.HuffmanCodes
 import PROOF.ZipProofs.OutputBound
 import PROOF.ZipProofs.RoundTrip
+import PROOF.ZipProofs.Unpacking
 import PROOF.ZipProofs.ZlibFormat
 
 /-!

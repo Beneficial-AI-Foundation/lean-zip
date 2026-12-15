@@ -15,7 +15,7 @@ namespace ZipSpec
 /--SECONDARY SPEC
 The fast DEFLATE decompressor the library ships (Inflate.inflate) succeeds on exactly the same
 inputs as the simple, verified reference decompressor (Inflate.inflateReference), with the same
-output.
+output. Both are called here without a size hint; error messages are not compared.
 -/
 def inflate_matches_reference : Prop :=
   ∀ (data : ByteArray) (maxOut : Nat) (out : ByteArray),

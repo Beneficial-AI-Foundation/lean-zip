@@ -1,6 +1,7 @@
 import SPEC.ZipSpec.SPECS_FOR_HUMANS.Correctness.RoundTrip
 import Zip.Spec.DecoderGuarantees
 import Zip.Spec.ContainerProduction
+import Zip.Spec.ContainerExact
 
 /-!
 # Proofs: Round trip
@@ -13,10 +14,14 @@ entry points the certificate refers to.
 namespace ZipProofs
 
 theorem zlib_roundtrip : ZipSpec.zlib_roundtrip :=
-  @Zip.Native.zlib_decompress_compress
+  fun data level maxOutputSize hsize =>
+    ⟨Zip.Native.zlib_decompress_compress data level maxOutputSize hsize,
+     Zip.Native.decompressAuto_compressAuto_zlib data level maxOutputSize hsize⟩
 
 theorem gzip_roundtrip : ZipSpec.gzip_roundtrip :=
-  @Zip.Native.gzip_decompress_compress
+  fun data level maxOutputSize hsize =>
+    ⟨Zip.Native.gzip_decompress_compress data level maxOutputSize hsize,
+     Zip.Native.decompressAuto_compressAuto_gzip data level maxOutputSize hsize⟩
 
 theorem deflate_roundtrip : ZipSpec.deflate_roundtrip :=
   @Zip.Native.Deflate.inflate_deflateRaw_hint

@@ -21,8 +21,9 @@ def zlib_header_check : Prop :=
     (c[0]!.toUInt16 * (256 : UInt16) + c[1]!.toUInt16) % (31 : UInt16) == (0 : UInt16)
 
 /--SECONDARY SPEC
-The four bytes right after the compressed data in a zlib file the library writes are the Adler-32
-checksum of the original data, most significant byte first.
+The four bytes right after the compressed data in a zlib file the library writes are the value of
+the library's adler32 function on the original data, most significant byte first. That this function
+is the standard Adler-32 is the spec adler32_correct.
 -/
 def zlib_trailer_adler32 : Prop :=
   ∀ (data : ByteArray) (level : UInt8),

@@ -23,10 +23,11 @@ condition), and on more than 1,100 theorems across ~32k lines of proof in
 change.
 
 What the proof trusts: the Lean kernel, and also Lean's compiler and its `bv_decide` checker
-(86 bit-vector lemmas are proved by `bv_decide`, which records its results as axioms instead
-of kernel-checked proofs; the project accepts these as trusted, each spec's description says
-how many its proof relies on, and [`verification.json`](verification.json) lists all 158), and
-the twelve C primitives, which are assumed to behave like their Lean reference bodies. The
+(bit-vector lemmas are proved by `bv_decide` in 78 places in the library and 8 in its
+dependency lean-zip-common; it records its results as axioms instead of kernel-checked proofs.
+The project accepts these as trusted, each spec's description says how many its proof relies
+on, and [`verification.json`](verification.json) lists all 162), and the twelve C primitives,
+which are assumed to behave like their Lean reference bodies. The
 details are in
 [the Correctness README](SRC/LEAN/SPEC/ZipSpec/SPECS_FOR_HUMANS/Correctness/README.md).
 
@@ -71,7 +72,7 @@ a clean fold for a word-at-a-time comparator, and the obligation
 `inflate (deflate x) = x` either still holds or the build goes red. An
 optimization *cannot* quietly trade away correctness, because correctness here
 isn't a test suite that samples some inputs; it's a statement about **all**
-inputs that the kernel insists on.
+inputs that Lean checks on every build (with the trust assumptions listed above).
 
 That makes the optimization work safe to hand to a machine. Much of lean-zip,
 including essentially all of the performance work behind that graph, was
@@ -145,7 +146,9 @@ require «lean-zip» from git "https://github.com/Beneficial-AI-Foundation/lean-
 (`lakefile.toml`: `[[require]]` with `git = "…"`, `rev = "<commit>"` and `subDir = "SRC/LEAN"`.)
 
 The codec needs no system libraries: it is Lean code plus twelve small C primitives that are
-compiled with it.
+compiled with it. Its one Lean dependency, lean-zip-common, also ships a C file (three
+file-handle functions); the codec does not call it, but Lake links it into programs built
+with Lake.
 
 ```lean
 import Zip
@@ -160,14 +163,19 @@ let original ← IO.ofExcept (Zip.Native.GzipDecode.decompress gzipped)
 
 -- Raw DEFLATE (RFC 1951, no header/trailer)
 let deflated := Zip.Native.Deflate.deflateRaw data (level := 6)
-let original ← IO.ofExcept (Zip.Native.InflateBuf.inflate deflated)
+let original ← IO.ofExcept (Zip.Native.Inflate.inflate deflated)
 ```
 
-Level 0 emits stored (uncompressed) blocks; levels 1 (fastest) through 10
-(a dynamic-programming parse that minimises an estimated cost; it is not proved to give the
-smallest output) compress, with levels above 10 behaving as 10. Every decoder takes a `maxOutputSize` bound (default 1 GiB)
-as a zip-bomb guard; unlike typical C APIs there is no unlimited mode — `0`
-means zero bytes.
+Level 0 emits stored (uncompressed) blocks. Levels 1 through 10 search harder for matches as
+the level rises, and levels above 10 behave as 10. Level 10 additionally runs a cost-model
+parse (dynamic programming over a restricted set of candidate matches) and keeps whichever
+of that and the ordinary matcher's result is smaller. Nothing is proved about speed or output
+size at any level: a higher level is not proved to give smaller output, and level 10 is not
+proved to give the smallest. The decoders above take an output size limit (default 1 GiB) as
+a zip-bomb guard (`maxOutputSize`; the buffer-based `InflateBuf.inflate` calls it `maxOut`);
+there is no unlimited mode, and `0` means zero bytes. `InflateBuf.inflate` returns the same
+result as the reference decoder and also undoes `deflateRaw`
+(`Zip.Native.InflateBuf.inflate_deflateRaw`).
 
 CRC-32 and Adler-32 have verified implementations too
 ([`Zip.Native.Crc32`](SRC/LEAN/Zip/Native/Crc32.lean),
@@ -296,8 +304,9 @@ conformance/fuzz-inflate.sh # budgeted randomized fuzz run (default 30s)
   bounded-memory streaming, use
   [lean-zlib](https://github.com/kim-em/lean-zlib).
 - `deflateRaw` at a given level is deterministic but its exact output is not
-  part of the API: optimization work freely changes the emitted bitstream,
-  and only the round-trip and interop guarantees are stable.
+  part of the API: optimization work freely changes the emitted bitstream.
+  What stays fixed is what the specs prove (round trip, valid output, file
+  layout). Interoperation with other tools is tested, not proved.
 - Memory consumption during compression is higher than miniz_oxide's.
 - A gzip file may have any number of members, but all of them together must fit under
   `maxOutputSize`; the unpackers ignore bytes after the end of a zlib stream and bytes after a

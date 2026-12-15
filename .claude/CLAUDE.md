@@ -28,7 +28,7 @@ All paths below are under `SRC/LEAN/` (module names are unchanged).
 
 - `SPEC/`, `PROOF/` — the headline guarantees as named specs (`ZipSpec.<name>`)
   with one proof each (`ZipProofs.<name>`); rules in `AGENTS.md`
-- `Zip/Native/` — the pure-Lean implementation
+- `Zip/Native/` — the Lean implementation (with the C primitives in `c/`)
 - `Zip/Spec/` — formal specifications and correctness proofs
 - `ZipTest/` — native unit tests (register new modules in `ZipTest.lean`)
 - `conformance/` — dev-only sub-package: native vs zlib (via lean-zlib),

@@ -56,7 +56,7 @@ frontier* — the ratio/speed points reachable by blending two adjacent levels �
 so up-and-to-the-left wins and a comparison at a matched ratio is honest (a
 straight segment on this log axis would overstate the achievable speed). The
 reference curves are fixed at the final dashboard; the red curve is the
-pure-Lean codec **replaying every dashboard refresh in the project's git
+Lean codec **replaying every dashboard refresh in the project's git
 history**, one commit per frame, with a faint trail per level. The dashboard
 is frozen as of August 2026; the full methodology, decode benchmarks,
 per-file heatmaps, and harness live in
@@ -252,9 +252,9 @@ The Lake project is in [`SRC/LEAN`](SRC/LEAN) (the VeriApps layout, see
 - [`c/`](SRC/LEAN/c): twelve small stopgap primitives in four C files (word-sized reads, in-place
   copies, the decoder's inner copy loop) that Lean core doesn't expose yet. Each has a pure-Lean reference
   body; the proofs are about the reference bodies, and the C is trusted to
-  match them (cross-checked at runtime by the conformance sweeps). Together
-  with the Lean runtime these are the codec's entire trusted computing base —
-  no external library is involved
+  match them (cross-checked at runtime by the conformance sweeps). No
+  external compression library is involved; what the proofs trust in full is listed
+  under the headline theorem above
 - [`references/`](references): RFCs 1950/1951/1952 and related papers
 
 Every source file opens with a module docstring describing its purpose. Shared

@@ -12,7 +12,7 @@ on:
   push:
     branches: [master, veriapps/standard-layout]
   pull_request:
-    branches: [master]
+    branches: [master, veriapps/challenge]
   workflow_dispatch:
 
 permissions:

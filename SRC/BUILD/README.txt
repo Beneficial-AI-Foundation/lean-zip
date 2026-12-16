@@ -20,10 +20,11 @@ Prompt; on macOS from Terminal.
 
 First run
 ---------
-The program is not notarized by Apple and not signed by Microsoft, so the system warns the
-first time. macOS: after a download through a browser, run once
+macOS: the copy on VeriApps is signed and notarized by Apple and starts without a warning. A
+copy you built yourself is not; if macOS refuses to open it, run once
     xattr -d com.apple.quarantine leanzip
-Windows: choose "More info", then "Run anyway", or right-click the file, Properties, Unblock.
+Windows: the program has no Windows signature, so Windows may warn the first time. Choose "More
+info", then "Run anyway", or right-click the file, Properties, Unblock.
 
 What is proved, and what is trusted
 -----------------------------------

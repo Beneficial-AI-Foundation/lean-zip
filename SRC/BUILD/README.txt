@@ -5,14 +5,22 @@ A command-line program that compresses and decompresses one file in the gzip (RF
 zlib (RFC 1950) or raw DEFLATE (RFC 1951) format. It is built from lean-zip, a DEFLATE
 implementation written in Lean 4 whose guarantees are machine-checked.
 
+    leanzip mybigfile.dat          writes mybigfile.dat.gz
+    leanzip -d mybigfile.dat.gz    writes mybigfile.dat
+
+Both keep the input file, and replace an existing file only with -f. With all options:
+
+    leanzip [-f] [--level 0..10] <file>...
+    leanzip -d [-f] [--max-size BYTES] <file>.gz...
     leanzip compress   [--format gzip|zlib|raw] [--level 0..10] <input> <output>
     leanzip decompress [--max-size BYTES] <input> <output>
     leanzip --self-test
     leanzip --version
 
 Defaults: gzip, level 6, and a limit of 1 GiB (1073741824 bytes) on the decompressed size.
-To decompress more than that, give a larger --max-size. `decompress` recognizes the format
-from the first bytes of the file. Files are read and written whole: the program needs memory
+To decompress more than that, give a larger --max-size. `decompress` and `-d` recognize the
+format from the first bytes of the file. `compress` and `decompress` replace the output file
+without asking. Files are read and written whole: the program needs memory
 for the input and the output together.
 
 It is a terminal program and has no window. On Windows run it from PowerShell or the Command

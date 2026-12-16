@@ -183,6 +183,12 @@ specification.
 `leanzip` is a small command-line program around the library
 ([`LeanZipCli.lean`](SRC/LEAN/LeanZipCli.lean)):
 
+    leanzip mybigfile.dat          # writes mybigfile.dat.gz
+    leanzip -d mybigfile.dat.gz    # writes mybigfile.dat
+
+Both keep the input file, and replace an existing file only with `-f`. The long form names the
+output and also writes zlib and raw DEFLATE:
+
     leanzip compress   [--format gzip|zlib|raw] [--level 0..10] <input> <output>
     leanzip decompress [--max-size BYTES] <input> <output>
 
@@ -192,7 +198,7 @@ It is a terminal program with no window. The released downloads are built by Ver
 tagged commit, using the recipe in [`veriapps-build.toml`](veriapps-build.toml), and listed on
 VeriApps. There are no GitHub Releases. The Apple silicon Mac build is also stored in this
 repository: **[leanzip for Mac — Apple silicon](RELEASES/leanzip-macos-arm64.zip)** (checksum
-and build commit in [`RELEASES/`](RELEASES/)).
+and build commit in [`RELEASES/`](RELEASES/)); that copy is an older version, with the long form only.
 
 | Platform | Release script | Output |
 |---|---|---|

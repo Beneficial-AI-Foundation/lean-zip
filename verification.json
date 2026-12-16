@@ -164,7 +164,7 @@
   },
   "sha256": {
     "SRC/BUILD/check_proofs.py": "b3741cbe659161379f288c31c6b2df34397433fa22fd47edc777ee327f65b9c9",
-    "SRC/LEAN/LeanZipCli.lean": "3b7a8c40e13ebf868835545b47303590bfa098a875e583a4c71f278f9a3198f8",
+    "SRC/LEAN/LeanZipCli.lean": "7f12cd64eec6edfb2c580e5ce699c4b7599dc3e68da83b719b004380fdd91f76",
     "SRC/LEAN/PROOF/ZipProofs.lean": "ec36999b83e9b11125a485158ea97be17e58db4c689f38c739be75b9045d5b9f",
     "SRC/LEAN/PROOF/ZipProofs/Checksums.lean": "890ab497761f1fd98b07007ffe3aabddabb286f2f76dd6d0cd0b02bfd455ebe4",
     "SRC/LEAN/PROOF/ZipProofs/CompiledCode.lean": "5732e23ec68a97620d023bafa54b996e7692571870134fc35e8c79d2093611ad",

@@ -22,7 +22,6 @@
 
 [app]
 slug = "lean-zip"
-version = "4.37.0"                                 # lean-zip versions follow the Lean toolchain
 lean_toolchain = "leanprover/lean4:v4.37.0"       # must equal SRC/LEAN/lean-toolchain
 platform = "linux/amd64"
 output = "leanzip-linux-x86_64.tar.gz"

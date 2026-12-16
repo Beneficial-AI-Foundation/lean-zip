@@ -273,7 +273,7 @@ private theorem UInt64.and_mask_beq_zero {m : UInt64} {n : Nat} (hm : m.toNat = 
   · rename_i h; rw [beq_iff_eq.mp h]
     apply UInt64.toBitVec_inj.1
     simp only [UInt64.ctz, UInt64.toBitVec_ofNat]
-    exact BitVec.clz_eq_iff_eq_zero.mpr (BitVec.reverse_eq_zero_iff.mpr rfl)
+    exact BitVec.ctz_zero
   · rename_i h
     have hne : x.toNat ≠ 0 := fun h0 => h (beq_iff_eq.mpr (UInt64.toNat_inj.mp h0))
     have hlt := x.toNat_lt

@@ -23,8 +23,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ZIPCOMMON_FILE: lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz
-  ZIPCOMMON_URL: https://github.com/kim-em/lean-zip-common/archive/a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz
+  ZIPCOMMON_FILE: lean-zip-common-d52d880df5933416bc495a775d38ad17d8fcea86.tar.gz
+  ZIPCOMMON_URL: https://github.com/kim-em/lean-zip-common/archive/d52d880df5933416bc495a775d38ad17d8fcea86.tar.gz
 
 jobs:
   linux:
@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/deps/zipCommon"
           curl -sSfL -o "$RUNNER_TEMP/deps/zipCommon/$ZIPCOMMON_FILE" "$ZIPCOMMON_URL"
-          echo "656b54bb0ff186e98ec1e33c550744ed56508b7c5213b5177bc1fcbc42ae90c6  $RUNNER_TEMP/deps/zipCommon/$ZIPCOMMON_FILE" | sha256sum -c
+          echo "b97be8a30f767a386f3eb5b5203c26391ea920be7232d50195bfb30cc060c398  $RUNNER_TEMP/deps/zipCommon/$ZIPCOMMON_FILE" | sha256sum -c
       - name: Build twice (the [build] steps of veriapps-build.toml)
         run: |
           set -euo pipefail

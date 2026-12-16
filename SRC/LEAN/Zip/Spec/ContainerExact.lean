@@ -115,11 +115,11 @@ theorem ZlibDecode.decompress_ok_iff (data : ByteArray) (maxOutputSize : Nat) (o
                   · rintro ⟨endPos, ⟨rfl, rfl⟩, _, _⟩; rfl
                 · rename_i had
                   constructor
-                  · intro h; contradiction
+                  · intro h; cases h
                   · rintro ⟨endPos, ⟨rfl, rfl⟩, _, had'⟩; exact absurd had' had
               · simp only [hT, ↓reduceDIte]
                 constructor
-                · intro h; contradiction
+                · intro h; cases h
                 · rintro ⟨endPos, ⟨_, rfl⟩, hT', _⟩; exact absurd hT' hT
           · simp [hchk, hcm, hci, hfd]
         · simp [hchk, hcm, hci]

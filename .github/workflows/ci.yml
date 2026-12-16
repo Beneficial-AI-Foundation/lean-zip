@@ -60,6 +60,9 @@ jobs:
           done
           $exe compress ../../README.md /tmp/r.gz && gunzip -c /tmp/r.gz | cmp - ../../README.md
           gzip -c ../../README.md > /tmp/g.gz && $exe decompress /tmp/g.gz /tmp/g.txt && cmp /tmp/g.txt ../../README.md
+          # The short form, and gzip reading its file
+          cp ../../README.md /tmp/s.dat && $exe /tmp/s.dat && gunzip -c /tmp/s.dat.gz | cmp - /tmp/s.dat
+          rm /tmp/s.dat && $exe -d /tmp/s.dat.gz && cmp /tmp/s.dat ../../README.md
 
   conformance:
     # Dev-only SRC/conformance/ sub-package: the native codec vs system zlib

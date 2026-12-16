@@ -3,12 +3,17 @@ import Zip
 /-!
 # `leanzip`: a small command-line program around the verified codec
 
+    leanzip [-f] [--level 0..10] <file>...           writes <file>.gz
+    leanzip -d [-f] [--max-size BYTES] <file>.gz...   writes <file>
     leanzip compress   [--format gzip|zlib|raw] [--level 0..10] <input> <output>
     leanzip decompress [--max-size BYTES] <input> <output>
     leanzip --self-test
     leanzip --version
 
-`compress` calls `Zip.Native.compressAuto` and `decompress` calls `Zip.Native.decompressAuto`
+The first two are the short form. It keeps the input file, and it replaces an existing file only
+with `-f`. A file whose name is a command word is given as `./compress`.
+
+`compress` and the short form call `Zip.Native.compressAuto`; `decompress` and `-d` call `Zip.Native.decompressAuto`
 (format detected from the first bytes), the two functions of the spec `auto_format_dispatch`.
 Files are read and written whole: there is no streaming.
 -/
@@ -19,10 +24,14 @@ namespace LeanZipCli
 
 def usage : String :=
   "usage:\n" ++
+  "  leanzip [-f] [--level 0..10] <file>...            compress: writes <file>.gz\n" ++
+  "  leanzip -d [-f] [--max-size BYTES] <file>.gz...   unpack: writes <file>\n" ++
   "  leanzip compress   [--format gzip|zlib|raw] [--level 0..10] <input> <output>\n" ++
   "  leanzip decompress [--max-size BYTES] <input> <output>\n" ++
   "  leanzip --self-test | --version | --help\n" ++
-  "Defaults: gzip, level 6, size limit 1 GiB (1073741824 bytes)."
+  "Defaults: gzip, level 6, size limit 1 GiB (1073741824 bytes).\n" ++
+  "The first two keep the input file and replace an existing file only with -f;\n" ++
+  "compress and decompress replace the output file without asking."
 
 structure Options where
   format : CompressFormat := .gzip
@@ -52,12 +61,74 @@ def parse : List String → Options → Except String Options
     if arg.startsWith "--" then .error s!"unknown or incomplete option '{arg}'"
     else parse rest { o with files := o.files ++ [arg] }
 
+/-- The file the short form writes when it compresses. A file that already ends in `.gz` or `.tgz`
+    is refused, so that packing it twice by mistake is not possible. -/
+def packedName (file : String) : Except String String :=
+  if file.endsWith ".gz" || file.endsWith ".tgz" then
+    .error s!"'{file}' is already compressed; to unpack it: leanzip -d {file}"
+  else .ok (file ++ ".gz")
+
+/-- The file `-d` writes: the name without `.gz`, and `.tar` in place of `.tgz`. -/
+def unpackedName (file : String) : Except String String :=
+  let without (n : Nat) := String.ofList (file.toList.take (file.length - n))
+  let base := if file.endsWith ".tgz" then without 4 else without 3
+  if !(file.endsWith ".tgz" || file.endsWith ".gz") || base.isEmpty || base.endsWith "/" || base.endsWith "\\" then
+    .error s!"'{file}' does not end in .gz or .tgz; name the output yourself: leanzip decompress <input> <output>"
+  else .ok (if file.endsWith ".tgz" then base ++ ".tar" else base)
+
+/-- Write a new file. Without `force` an existing file is left alone (`writeNew` fails if the file
+    appeared in the meantime); a new file that could not be written to the end is removed. -/
+def writeOutput (output : String) (data : ByteArray) (force : Bool) : IO Unit := do
+  if force then IO.FS.writeBinFile output data
+  else
+    let h ← IO.FS.Handle.mk output .writeNew
+    try
+      h.write data
+      h.flush
+    catch e =>
+      try IO.FS.removeFile output catch _ => pure ()
+      throw e
+
+/-- The short form for one file: `file` to `file.gz`, or back with `unpack`. Prints one line. -/
+def runShort (unpack force : Bool) (o : Options) (file : String) : IO (Except String Unit) := do
+  match (if unpack then unpackedName file else packedName file) with
+  | .error e => return .error e
+  | .ok output =>
+    if !force && (← System.FilePath.pathExists output) then
+      return .error s!"'{output}' already exists; -f replaces it"
+    let data ← IO.FS.readBinFile file
+    let result := if unpack then decompressAuto data o.maxSize else .ok (compressAuto data .gzip o.level)
+    match result with
+    | .error e => return .error s!"cannot decompress '{file}': {e}"
+    | .ok out =>
+      writeOutput output out force
+      IO.println s!"{file} -> {output} ({data.size} -> {out.size} bytes)"
+      return .ok ()
+
+/-- The short form for all files given. A file that fails does not stop the others. -/
+def runFiles (args : List String) : IO (Except String Unit) := do
+  let flags := ["-d", "-f"]
+  match parse (args.filter (!flags.contains ·)) {} with
+  | .error e => return .error e
+  | .ok o =>
+    if let some bad := o.files.find? (·.startsWith "-") then
+      return .error s!"unknown option '{bad}'\n{usage}"
+    if o.files.isEmpty then return .error s!"expected a file\n{usage}"
+    match o.format with
+    | .gzip => pure ()
+    | _ => return .error "the short form writes gzip; for zlib or raw: leanzip compress --format ... <input> <output>"
+    let mut failures : List String := []
+    for file in o.files do
+      let result ← try runShort (args.contains "-d") (args.contains "-f") o file
+        catch e => pure (.error (toString e))
+      if let .error e := result then failures := failures ++ [e]
+    return if failures.isEmpty then .ok () else .error ("\nleanzip: ".intercalate failures)
+
 /-- Run one command; `.error` carries the message for the user. -/
 def run (args : List String) : IO (Except String Unit) := do
   match args with
   | cmd :: rest =>
-    if cmd != "compress" && cmd != "decompress" then
-      return .error s!"unknown command '{cmd}'\n{usage}"
+    if cmd != "compress" && cmd != "decompress" then return ← runFiles args
     match parse rest {} with
     | .error e => return .error e
     | .ok o =>

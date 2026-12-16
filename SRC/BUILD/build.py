@@ -23,6 +23,7 @@ their license texts in licenses/ (release_macos.sh makes it); the copies in the 
 toolchain target a newer macOS. The program is signed ad hoc.
 """
 import argparse
+import gzip
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -209,6 +210,30 @@ def main():
         run(binary, 'decompress', scratch / 'packed', scratch / 'unpacked', stdout=subprocess.DEVNULL)
         if (scratch / 'unpacked').read_bytes() != sample.read_bytes():
             raise SystemExit(f'{PROGRAM}: the {name} round trip through files differs')
+    # The short form: `leanzip big.dat` writes big.dat.gz, `leanzip -d big.dat.gz` writes big.dat. Both keep the input and
+    # replace an existing file only with -f.
+    def refused(*args):
+        if subprocess.run([str(arg) for arg in (binary, *args)], cwd=ROOT, capture_output=True).returncode != 1:
+            raise SystemExit(f'{PROGRAM}: {args} must be refused')
+    big, packed = scratch / 'big.dat', scratch / 'big.dat.gz'
+    data = sample.read_bytes()
+    big.write_bytes(data)
+    run(binary, big, stdout=subprocess.DEVNULL)
+    if big.read_bytes() != data or gzip.decompress(packed.read_bytes()) != data:
+        raise SystemExit(f'{PROGRAM}: the short form did not write a correct {packed.name}')
+    refused(big)
+    refused(packed)
+    refused('-d', packed)
+    refused('-d', big)
+    refused('-x', big)
+    refused(scratch / 'missing')
+    big.write_bytes(b'other')
+    refused('-d', packed)
+    if big.read_bytes() != b'other':
+        raise SystemExit(f'{PROGRAM}: a refused -d changed a file')
+    run(binary, '-d', '-f', packed, stdout=subprocess.DEVNULL)
+    if big.read_bytes() != data or not packed.is_file():
+        raise SystemExit(f'{PROGRAM}: -d -f did not give the data back')
 
     if SYSTEM == 'macos':
         run('/usr/bin/codesign', '--force', '--sign', '-', binary)

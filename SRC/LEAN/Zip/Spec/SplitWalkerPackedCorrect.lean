@@ -515,16 +515,19 @@ private theorem splitUnpack15_bump (cls a b c : UInt64)
   by_cases hc1 : cls = 1
   · subst cls
     have hf := splitField15_add15 a h1
+    rw [show (1 : UInt64) <<< 15 = 32768 from rfl] at hf
     simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1,
       hf.2.2.1, hf.2.2.2, hu1, ← USize.toNat_inj]
   by_cases hc2 : cls = 2
   · subst cls
     have hf := splitField15_add30 a h2
+    rw [show (1 : UInt64) <<< 30 = 1073741824 from rfl] at hf
     simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1,
       hf.2.2.1, hf.2.2.2, hu2, ← USize.toNat_inj]
   by_cases hc3 : cls = 3
   · subst cls
     have hf := splitField15_add45 a h3
+    rw [show (1 : UInt64) <<< 45 = 35184372088832 from rfl] at hf
     simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1,
       hf.2.2.1, hf.2.2.2, hu3, ← USize.toNat_inj]
   by_cases hc4 : cls = 4
@@ -535,16 +538,19 @@ private theorem splitUnpack15_bump (cls a b c : UInt64)
   by_cases hc5 : cls = 5
   · subst cls
     have hf := splitField15_add15 b h5
+    rw [show (1 : UInt64) <<< 15 = 32768 from rfl] at hf
     simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1,
       hf.2.2.1, hf.2.2.2, hu5, ← USize.toNat_inj]
   by_cases hc6 : cls = 6
   · subst cls
     have hf := splitField15_add30 b h6
+    rw [show (1 : UInt64) <<< 30 = 1073741824 from rfl] at hf
     simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1,
       hf.2.2.1, hf.2.2.2, hu6, ← USize.toNat_inj]
   by_cases hc7 : cls = 7
   · subst cls
     have hf := splitField15_add45 b h7
+    rw [show (1 : UInt64) <<< 45 = 35184372088832 from rfl] at hf
     simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1,
       hf.2.2.1, hf.2.2.2, hu7, ← USize.toNat_inj]
   by_cases hc8 : cls = 8
@@ -559,6 +565,7 @@ private theorem splitUnpack15_bump (cls a b c : UInt64)
     omega
   subst cls
   have hf := splitField15_add15 c h9
+  rw [show (1 : UInt64) <<< 15 = 32768 from rfl] at hf
   simp [splitBumpPacked15, splitUnpack15, splitBumpU, hf.1, hf.2.1, hu9,
     ← USize.toNat_inj]
 

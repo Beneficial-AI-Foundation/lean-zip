@@ -22,8 +22,8 @@
 
 [app]
 slug = "lean-zip"
-version = "4.35.0-rc3"                              # lean-zip versions follow the Lean toolchain
-lean_toolchain = "leanprover/lean4:v4.35.0-rc3"    # must equal SRC/LEAN/lean-toolchain
+version = "4.37.0"                                 # lean-zip versions follow the Lean toolchain
+lean_toolchain = "leanprover/lean4:v4.37.0"       # must equal SRC/LEAN/lean-toolchain
 platform = "linux/amd64"
 output = "leanzip-linux-x86_64.tar.gz"
 reproducible = true
@@ -37,7 +37,7 @@ system_packages = ["python3"]
 steps = [
   # The Lake dependency zipCommon (Lean sources), from the pinned archive below
   "mkdir -p /build/zipCommon",
-  "tar -xzf /deps/zipCommon/lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz -C /build/zipCommon --strip-components=1",
+  "tar -xzf /deps/zipCommon/lean-zip-common-d52d880df5933416bc495a775d38ad17d8fcea86.tar.gz -C /build/zipCommon --strip-components=1",
   # Every proof must check and reproduce the committed record exactly
   "cp verification.json /build/recorded.json && LEANZIP_LEAN=/opt/lean/bin/lean LEANZIP_ZIPCOMMON=/build/zipCommon python3 SRC/BUILD/check_proofs.py && cmp /build/recorded.json verification.json",
   # Build dist/leanzip (runs the self-test) and pack it byte for byte the same on every run
@@ -65,7 +65,7 @@ exe_root = "LeanZipCli"
 platform = "darwin/arm64"
 os = "macOS 15 on Apple silicon"
 minimum_macos = "14.0"                      # MACOSX_DEPLOYMENT_TARGET of everything built
-lean_toolchain = "leanprover/lean4:v4.35.0-rc3"
+lean_toolchain = "leanprover/lean4:v4.37.0"
 tools = ["/usr/bin/clang", "/usr/bin/make", "/usr/bin/python3", "/usr/bin/codesign", "/usr/bin/otool", "/usr/bin/ditto"]
 sources = ["zipCommon", "gmp", "libuv"]
 output = "leanzip-macos-arm64.zip"
@@ -81,9 +81,9 @@ steps = [
 # (the GitHub archive of kim-em/lean-zip-common at that commit). Lean sources; used on every platform.
 [[source]]
 name = "zipCommon"
-version = "a9ffa91f53ff542c3ce96619d7b455d676e8ebc9"
-file = "lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz"
-sha256 = "656b54bb0ff186e98ec1e33c550744ed56508b7c5213b5177bc1fcbc42ae90c6"
+version = "d52d880df5933416bc495a775d38ad17d8fcea86"
+file = "lean-zip-common-d52d880df5933416bc495a775d38ad17d8fcea86.tar.gz"
+sha256 = "b97be8a30f767a386f3eb5b5203c26391ea920be7232d50195bfb30cc060c398"
 
 [[source]]
 name = "gmp"
@@ -117,7 +117,7 @@ platforms = ["macos-arm64"]
 [platform.windows-x86_64]
 platform = "windows/amd64"
 os = "Windows Server 2022 x86_64 (Windows 10 1903+ works)"
-lean_toolchain = "leanprover/lean4:v4.35.0-rc3"   # the Windows release: lean-4.35.0-rc3-windows.zip
+lean_toolchain = "leanprover/lean4:v4.37.0"   # the Windows release: lean-4.37.0-windows.zip
 requires = ["powershell 5.1", "tar.exe", "robocopy"]
 work_dir = 'C:\lzb'
 sources = ["zipCommon"]       # the [[source]] archive above, plus the files below
@@ -128,9 +128,9 @@ reproducible = true
 
 [[platform.windows-x86_64.source]]
 name = "lean"
-version = "4.35.0-rc3"
-file = "lean-4.35.0-rc3-windows.zip"
-sha256 = "60dc217df401fda0878efd0d5fdead952e4c7459ecab6d02f8348d7bfa12cf97"
+version = "4.37.0"
+file = "lean-4.37.0-windows.zip"
+sha256 = "549861eabe3115f8af3dcfffb72a0c92e768ae17a9df1900c0c719d5d49d2b73"
 
 [[platform.windows-x86_64.source]]
 name = "python"

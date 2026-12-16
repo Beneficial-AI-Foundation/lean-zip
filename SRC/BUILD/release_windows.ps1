@@ -43,13 +43,13 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 # Pinned inputs: file name -> SHA-256. Keep in sync with veriapps-build.toml.
-$LeanZip = 'lean-4.35.0-rc3-windows.zip'
+$LeanZip = 'lean-4.37.0-windows.zip'
 $PythonZip = 'python-3.12.10-embed-amd64.zip'
-$ZipCommon = 'lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz'
+$ZipCommon = 'lean-zip-common-d52d880df5933416bc495a775d38ad17d8fcea86.tar.gz'
 $Pinned = [ordered]@{
-    $LeanZip   = '60dc217df401fda0878efd0d5fdead952e4c7459ecab6d02f8348d7bfa12cf97'
+    $LeanZip   = '549861eabe3115f8af3dcfffb72a0c92e768ae17a9df1900c0c719d5d49d2b73'
     $PythonZip = '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3'
-    $ZipCommon = '656b54bb0ff186e98ec1e33c550744ed56508b7c5213b5177bc1fcbc42ae90c6'
+    $ZipCommon = 'b97be8a30f767a386f3eb5b5203c26391ea920be7232d50195bfb30cc060c398'
 }
 
 function Step([string] $Message) { Write-Host "==> $Message" }

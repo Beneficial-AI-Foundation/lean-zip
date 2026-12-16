@@ -38,7 +38,7 @@ OUTPUT=leanzip-macos-arm64.zip
 
 # Pinned sources: name, file, sha256 (the same entries as veriapps-build.toml).
 SOURCES="
-zipCommon lean-zip-common-a9ffa91f53ff542c3ce96619d7b455d676e8ebc9.tar.gz 656b54bb0ff186e98ec1e33c550744ed56508b7c5213b5177bc1fcbc42ae90c6
+zipCommon lean-zip-common-d52d880df5933416bc495a775d38ad17d8fcea86.tar.gz b97be8a30f767a386f3eb5b5203c26391ea920be7232d50195bfb30cc060c398
 gmp       gmp-6.3.0.tar.xz           a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
 libuv     libuv-v1.53.0-dist.tar.gz  21425fa398be98b51181a1885df31428092d5435c4373a396351e427322e5f1b
 "

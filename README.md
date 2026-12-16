@@ -221,9 +221,10 @@ powershell -ExecutionPolicy Bypass -File SRC\BUILD\release_windows.ps1 -Deps C:\
 or, with Lake and without the release machinery, `cd SRC/LEAN && lake build leanzip` (the
 binary is `.lake/build/bin/leanzip`).
 
-Limits: the programs are signed ad hoc on macOS and unsigned on Windows until VeriLib signs
-the release; they are not notarized by Apple, so the first launch shows a system warning
-(`xattr -d com.apple.quarantine leanzip` on macOS). macOS is Apple silicon only, Windows
+Limits: a program you build yourself is signed ad hoc on macOS and not notarized, so the first
+launch of a downloaded copy shows a system warning (`xattr -d com.apple.quarantine leanzip`).
+VeriLib signs and notarizes the macOS release. The Windows program has no Windows signature,
+so Windows may warn the first time. macOS is Apple silicon only, Windows
 x86-64 only. There is no iOS version: Lean has no iOS target.
 
 The proofs are about the library functions `leanzip` calls (`compressAuto`, `decompressAuto`);

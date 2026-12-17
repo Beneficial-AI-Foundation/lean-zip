@@ -194,7 +194,11 @@ output and also writes zlib and raw DEFLATE:
 
     leanzip --self-test
 
-It is a terminal program with no window. The released downloads are built by VeriLib from a
+It is a terminal program with no window. It reads and writes files whole and, for files of
+100 MiB and more, needs about 10 to 16 times the size of the uncompressed file in memory, the
+most for data that does not compress and for `--level` 9 and 10 (on Linux x86-64, unpacking
+1 GiB took 10.1 GiB; 300 MiB took 3.1 to 3.4 GiB, and 4.7 GiB to compress at level 9). The
+released downloads are built by VeriLib from a
 tagged commit, using the recipe in [`veriapps-build.toml`](veriapps-build.toml), and listed on
 VeriApps. There are no GitHub Releases. The Apple silicon Mac build is also stored in this
 repository: **[leanzip for Mac — Apple silicon](RELEASES/leanzip-macos-arm64.zip)** (checksum

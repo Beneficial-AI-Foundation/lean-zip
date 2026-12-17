@@ -13,9 +13,18 @@ namespace Crc32.Native
 /-- Precomputed CRC-32 lookup table (256 entries). -/
 def table : Array UInt32 := Spec.mkTable
 
+/-- Byte loop of `updateBytes`, from index `i` to the end. It reads the bytes in place:
+    `data.data` would first build an `Array UInt8`, which takes eight bytes of memory for
+    each byte of the input. -/
+def updateBytesFrom (data : ByteArray) (i : Nat) (crc : UInt32) : UInt32 :=
+  if h : i < data.size then
+    updateBytesFrom data (i + 1) (Spec.crcByteTable table crc data[i])
+  else crc
+termination_by data.size - i
+
 /-- Process a `ByteArray` using the table-driven algorithm. -/
 def updateBytes (crc : UInt32) (data : ByteArray) : UInt32 :=
-  data.data.foldl (Spec.crcByteTable table) crc
+  updateBytesFrom data 0 crc
 
 /-- Compute CRC-32 of a `ByteArray`.
     Matches the zlib API: `init = 0` starts a fresh checksum. -/
@@ -25,6 +34,22 @@ def crc32 (init : UInt32 := 0) (data : ByteArray) : UInt32 :=
   result ^^^ 0xFFFFFFFF
 
 /-! ## Proof infrastructure -/
+
+theorem updateBytesFrom_eq_foldl (data : ByteArray) (i : Nat) (crc : UInt32) :
+    updateBytesFrom data i crc =
+      (data.data.toList.drop i).foldl (Spec.crcByteTable table) crc := by
+  fun_induction updateBytesFrom data i crc with
+  | case1 i crc h ih =>
+    have hl : i < data.data.toList.length := by simpa using h
+    rw [ih, List.drop_eq_getElem_cons hl, List.foldl_cons]
+    rfl
+  | case2 i crc h =>
+    rw [List.drop_eq_nil_of_le (by simpa using h), List.foldl_nil]
+
+/-- The loop is the fold over the underlying array. -/
+theorem updateBytes_eq_foldl (crc : UInt32) (data : ByteArray) :
+    updateBytes crc data = data.data.foldl (Spec.crcByteTable table) crc := by
+  rw [updateBytes, updateBytesFrom_eq_foldl, List.drop_zero, Array.foldl_toList]
 
 private theorem table_size : table.size = 256 := Array.size_ofFn ..
 
@@ -98,7 +123,7 @@ theorem crcByteTable_eq_crcByte (crc : UInt32) (byte : UInt8) :
 /-- `updateBytes` equals `Spec.updateList` on the underlying array data. -/
 theorem updateBytes_eq_updateList (crc : UInt32) (data : ByteArray) :
     updateBytes crc data = Spec.updateList crc data.data.toList := by
-  simp only [updateBytes, Spec.updateList, Array.foldl_toList]
+  simp only [updateBytes_eq_foldl, Spec.updateList, Array.foldl_toList]
   have : Spec.crcByteTable table = Spec.crcByte :=
     funext fun _ => funext fun _ => crcByteTable_eq_crcByte ..
   rw [this]
@@ -108,7 +133,7 @@ zlib convention that `init = 0` denotes a fresh checksum that still
 ends up at `0`). -/
 @[simp] theorem crc32_empty (init : UInt32) :
     crc32 init ByteArray.empty = init := by
-  simp only [crc32, updateBytes, ByteArray.data_empty, Array.foldl_empty]
+  simp only [crc32, updateBytes_eq_foldl, ByteArray.data_empty, Array.foldl_empty]
   split
   · rename_i h
     rw [beq_iff_eq.mp h, UInt32.xor_self]

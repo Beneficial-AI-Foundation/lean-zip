@@ -24,13 +24,15 @@ To decompress more than that, give a larger --max-size. `decompress` and `-d` re
 format from the first bytes of the file. `compress` and `decompress` replace the output file
 without asking.
 
-Memory: files are read and written whole. For files of 100 MiB and more the program needs
-about 10 to 16 times the size of the uncompressed file in memory: the high end for data that
-does not compress and for --level 9 and 10. Measured on Linux x86-64 (peak memory use, levels
-6, 9 and 10): 1.1 to 1.5 GiB to compress or unpack 100 MiB; 3.1 to 3.4 GiB for 300 MiB, and
-4.7 GiB to compress it at level 9; 5.5 to 6 GiB for 600 MiB and 10.1 GiB to unpack 1 GiB
-(compressible data, level 6). Smaller files need more per byte: 0.6 GiB to compress 20 MiB at
-level 9. So unpacking a file of the default 1 GiB limit needs more than 10 GiB of memory.
+Memory: files are read and written whole, so the program needs memory in proportion to the
+uncompressed file, plus about 100 MiB. Measured on Linux x86-64 for files of 200 MiB and more,
+as a multiple of the uncompressed size:
+  unpack a .gz with one member (the usual case)          1.3 to 2.5  (1 GiB: 1.4 GiB)
+  unpack zlib, raw or a .gz with several members         2.5 to 3.5  (200 MiB: 0.5 GiB)
+  compress, default level                                2 to 3.5    (1 GiB: 2.7 GiB)
+  compress, --level 9 and 10                             3.5 to 6    (300 MiB: 1.7 GiB)
+Data that barely compresses but is not recognized as random needs more to compress: up to 7
+times its size at the default level and up to 30 times at --level 9 and 10.
 
 Output files get the current time: the original file's modification time is not kept, and the
 .gz stores none. File names must be valid UTF-8. On Linux a name that is not is changed before

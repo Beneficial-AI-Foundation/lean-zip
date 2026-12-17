@@ -194,13 +194,19 @@ output and also writes zlib and raw DEFLATE:
 
     leanzip --self-test
 
-It is a terminal program with no window. It reads and writes files whole and, for files of
-100 MiB and more, needs about 10 to 16 times the size of the uncompressed file in memory, the
-most for data that does not compress and for `--level` 9 and 10 (on Linux x86-64, unpacking
-1 GiB took 10.1 GiB; 300 MiB took 3.1 to 3.4 GiB, and 4.7 GiB to compress at level 9). The
-released downloads are built by VeriLib from a
-tagged commit, using the recipe in [`veriapps-build.toml`](veriapps-build.toml), and listed on
-VeriApps. There are no GitHub Releases. The Apple silicon Mac build is also stored in this
+It is a terminal program with no window. It reads and writes files whole, so it needs memory
+in proportion to the uncompressed file, plus about 100 MiB. For files of 200 MiB and more
+(measured on Linux x86-64; a small file needs little more than the 100 MiB):
+
+| | times the uncompressed size | example |
+|---|---|---|
+| unpack a `.gz` with one member (the usual case) | 1.3 to 2.5 | 1.4 GiB for 1 GiB |
+| unpack zlib, raw DEFLATE or a `.gz` with several members | 2.5 to 3.5 | 0.5 GiB for 200 MiB |
+| compress, default level | 2 to 3.5, up to 7 for data that barely compresses | 2.7 GiB for 1 GiB |
+| compress, `--level` 9 and 10 | 3.5 to 6, up to 30 for data that barely compresses | 1.7 GiB for 300 MiB |
+
+The released downloads are built by VeriLib from a tagged commit, using the recipe in
+[`veriapps-build.toml`](veriapps-build.toml), and listed on VeriApps. There are no GitHub Releases. The Apple silicon Mac build is also stored in this
 repository: **[leanzip for Mac — Apple silicon](RELEASES/leanzip-macos-arm64.zip)** (checksum
 and build commit in [`RELEASES/`](RELEASES/)); that copy is an older version, with the long form only.
 

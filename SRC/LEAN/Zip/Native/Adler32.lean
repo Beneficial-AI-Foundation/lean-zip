@@ -9,9 +9,18 @@ for practical use; proved equivalent to the list-based specification.
 
 namespace Adler32.Native
 
+/-- Byte loop of `updateBytes`, from index `i` to the end. It reads the bytes in place:
+    `data.data` would first build an `Array UInt8`, which takes eight bytes of memory for
+    each byte of the input. -/
+def updateBytesFrom (data : ByteArray) (i : Nat) (s : Spec.State) : Spec.State :=
+  if h : i < data.size then
+    updateBytesFrom data (i + 1) (Spec.updateByte s data[i])
+  else s
+termination_by data.size - i
+
 /-- Process a `ByteArray`, updating the Adler-32 state. -/
 def updateBytes (s : Spec.State) (data : ByteArray) : Spec.State :=
-  data.data.foldl Spec.updateByte s
+  updateBytesFrom data 0 s
 
 /-- Compute Adler-32 of an entire `ByteArray`. -/
 def adler32 (init : UInt32 := 1) (data : ByteArray) : UInt32 :=
@@ -21,10 +30,25 @@ def adler32 (init : UInt32 := 1) (data : ByteArray) : UInt32 :=
 
 /-! ## Equivalence to spec -/
 
+theorem updateBytesFrom_eq_foldl (data : ByteArray) (i : Nat) (s : Spec.State) :
+    updateBytesFrom data i s = (data.data.toList.drop i).foldl Spec.updateByte s := by
+  fun_induction updateBytesFrom data i s with
+  | case1 i s h ih =>
+    have hl : i < data.data.toList.length := by simpa using h
+    rw [ih, List.drop_eq_getElem_cons hl, List.foldl_cons]
+    rfl
+  | case2 i s h =>
+    rw [List.drop_eq_nil_of_le (by simpa using h), List.foldl_nil]
+
+/-- The loop is the fold over the underlying array. -/
+theorem updateBytes_eq_foldl (s : Spec.State) (data : ByteArray) :
+    updateBytes s data = data.data.foldl Spec.updateByte s := by
+  rw [updateBytes, updateBytesFrom_eq_foldl, List.drop_zero, Array.foldl_toList]
+
 /-- `updateBytes` equals `Spec.updateList` on the underlying array data. -/
 theorem updateBytes_eq_updateList (s : Spec.State) (data : ByteArray) :
     updateBytes s data = Spec.updateList s data.data.toList := by
-  simp only [updateBytes, ByteArray.size_data, Spec.updateList, Array.foldl_toList]
+  simp only [updateBytes_eq_foldl, Spec.updateList, Array.foldl_toList]
 
 /-- `updateBytes` preserves validity. -/
 theorem updateBytes_valid (s : Spec.State) (hs : Spec.Valid s) (data : ByteArray) :
@@ -38,7 +62,7 @@ no bytes leaves the state — and therefore the packed checksum —
 unchanged. -/
 @[simp] theorem adler32_empty (init : UInt32) :
     adler32 init ByteArray.empty = init := by
-  simp only [adler32, updateBytes, ByteArray.data_empty, Array.foldl_empty]
+  simp only [adler32, updateBytes_eq_foldl, ByteArray.data_empty, Array.foldl_empty]
   exact Spec.pack_unpack init
 
 /-- Closed form for the Adler-32 of a single byte starting from the

@@ -20,8 +20,19 @@ Both keep the input file, and replace an existing file only with -f. With all op
 Defaults: gzip, level 6, and a limit of 1 GiB (1073741824 bytes) on the decompressed size.
 To decompress more than that, give a larger --max-size. `decompress` and `-d` recognize the
 format from the first bytes of the file. `compress` and `decompress` replace the output file
-without asking. Files are read and written whole: the program needs memory
-for the input and the output together.
+without asking.
+
+Memory: files are read and written whole. For files of 100 MiB and more the program needs
+about 10 to 16 times the size of the uncompressed file in memory: the high end for data that
+does not compress and for --level 9 and 10. Measured on Linux x86-64 (peak memory use, levels
+6, 9 and 10): 1.1 to 1.5 GiB to compress or unpack 100 MiB; 3.1 to 3.4 GiB for 300 MiB, and
+4.7 GiB to compress it at level 9; 5.5 to 6 GiB for 600 MiB and 10.1 GiB to unpack 1 GiB
+(compressible data, level 6). Smaller files need more per byte: 0.6 GiB to compress 20 MiB at
+level 9. So unpacking a file of the default 1 GiB limit needs more than 10 GiB of memory.
+
+Output files get the current time: the original file's modification time is not kept, and the
+.gz stores none. File names must be valid UTF-8. On Linux a name that is not is changed before
+use (invalid bytes become U+FFFD), so the file is not found.
 
 It is a terminal program and has no window. On Windows run it from PowerShell or the Command
 Prompt; on macOS from Terminal.

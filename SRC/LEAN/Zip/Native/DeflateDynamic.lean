@@ -3535,12 +3535,12 @@ theorem deflateDynamicBlocksSharedAt_def (data : ByteArray)
     time MaxRSS of the ungated candidate on silesia/mozilla slices): 793 MB
     peak at 16 MiB input, 1.73 GB at 52 MiB — ≈27 B of transient state per
     input byte marginal (global choice arrays + per-region cache + token
-    stream) over the process baseline. 64 MiB covers every Silesia file at a
-    projected ~2.1 GB peak. Above the gate, region-capped choice storage
-    preserves the same tokens in bounded memory instead of falling back to a
-    split parse. This is solely a memory-policy boundary; it does not select a
-    compression level or frontier constituent. -/
-def optimalMaxSize : Nat := 64 * 1024 * 1024
+    stream) over the process baseline. Above the gate, region-capped choice storage
+    preserves the same tokens in bounded memory. The gate was 64 MiB; at 1 MiB a
+    50 MiB input at level 9 peaks at 0.32 GiB instead of 1.1 GiB, with the same
+    output and the same speed. This is solely a memory-policy boundary; it does not
+    select a compression level or frontier constituent. -/
+def optimalMaxSize : Nat := 1024 * 1024
 
 /-- Cross-block (shared-window) block-split dynamic compression over the
     **near-optimal** token stream: like `deflateDynamicBlocksShared`, but the

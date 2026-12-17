@@ -8,7 +8,9 @@ implementation written in Lean 4 whose guarantees are machine-checked.
     leanzip mybigfile.dat          writes mybigfile.dat.gz
     leanzip -d mybigfile.dat.gz    writes mybigfile.dat
 
-Both keep the input file, and replace an existing file only with -f. With all options:
+Both keep the input file, and replace an existing file only with -f. If writing fails, for
+example on a full disk, leanzip says so, exits with code 1 and removes the unfinished output
+file; a file it was replacing is then gone. With all options:
 
     leanzip [-f] [--level 0..10] <file>...
     leanzip -d [-f] [--max-size BYTES] <file>.gz...

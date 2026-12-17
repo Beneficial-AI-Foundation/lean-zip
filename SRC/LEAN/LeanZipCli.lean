@@ -76,18 +76,32 @@ def unpackedName (file : String) : Except String String :=
     .error s!"'{file}' does not end in .gz or .tgz; name the output yourself: leanzip decompress <input> <output>"
   else .ok (if file.endsWith ".tgz" then base ++ ".tar" else base)
 
-/-- Write a new file. Without `force` an existing file is left alone (`writeNew` fails if the file
-    appeared in the meantime); a new file that could not be written to the end is removed. -/
-def writeOutput (output : String) (data : ByteArray) (force : Bool) : IO Unit := do
-  if force then IO.FS.writeBinFile output data
-  else
-    let h ← IO.FS.Handle.mk output .writeNew
-    try
-      h.write data
-      h.flush
-    catch e =>
-      try IO.FS.removeFile output catch _ => pure ()
-      throw e
+/-- Remove what a failed write left at `output`, but only an ordinary file: a symbolic link, a
+    device such as `/dev/full` or a pipe is left alone, and so is the input file itself
+    (`leanzip compress f f`), whose old content the open already discarded. `realPath` is used
+    only to compare the two names. -/
+def removePartial (output : String) (input : Option String := none) : IO Unit := do
+  try
+    if let some i := input then
+      if (← IO.FS.realPath i) == (← IO.FS.realPath output) then return
+    if (← System.FilePath.symlinkMetadata output).type == .file then IO.FS.removeFile output
+  catch _ => pure ()
+
+/-- Write an output file. With `force` the file is opened as `IO.FS.writeBinFile` opens it
+    (`.write`: created, or emptied if it exists); without it an existing file is left alone
+    (`writeNew` fails if the file appeared in the meantime). The data is flushed before the file is
+    closed, so that a write error such as a full disk is reported here and not lost when the file
+    is closed. After a failed write the file is removed if it is an ordinary file (see
+    `removePartial`; an error while removing it is ignored), and the error names the file. -/
+def writeOutput (output : String) (data : ByteArray) (force : Bool)
+    (input : Option String := none) : IO Unit := do
+  let h ← if force then IO.FS.Handle.mk output .write else IO.FS.Handle.mk output .writeNew
+  try
+    h.write data
+    h.flush
+  catch e =>
+    removePartial output input
+    throw (IO.userError s!"cannot write '{output}': {e}")
 
 /-- The short form for one file: `file` to `file.gz`, or back with `unpack`. Prints one line. -/
 def runShort (unpack force : Bool) (o : Options) (file : String) : IO (Except String Unit) := do
@@ -136,11 +150,11 @@ def run (args : List String) : IO (Except String Unit) := do
       | [input, output] =>
         let data ← IO.FS.readBinFile input
         if cmd == "compress" then
-          IO.FS.writeBinFile output (compressAuto data o.format o.level)
+          writeOutput output (compressAuto data o.format o.level) (force := true) (input := some input)
           return .ok ()
         else
           match decompressAuto data o.maxSize with
-          | .ok out => IO.FS.writeBinFile output out; return .ok ()
+          | .ok out => writeOutput output out (force := true) (input := some input); return .ok ()
           | .error e => return .error s!"cannot decompress '{input}': {e}"
       | _ => return .error s!"expected an input file and an output file\n{usage}"
   | [] => return .error usage

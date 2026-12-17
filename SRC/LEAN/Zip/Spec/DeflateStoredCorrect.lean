@@ -22,29 +22,6 @@ namespace Zip.Spec.DeflateStoredCorrect
 open Zip.Native
 open ZipCommon (BitReader)
 
-/-- Pure recursive version of deflateStored for proof purposes.
-    Encodes data as stored DEFLATE blocks starting from position `pos`.
-    Each block has at most 65535 data bytes. The last block has BFINAL=1.
-    When `pos ≥ data.size`, produces a single final empty block. -/
-def deflateStoredPure (data : ByteArray) (pos : Nat := 0) : ByteArray :=
-  let blockSize := min (data.size - pos) 65535
-  if _ : pos + blockSize ≥ data.size then
-    let len := blockSize.toUInt16
-    let nlen := len ^^^ 0xFFFF
-    ByteArray.mk #[0x01, (len &&& 0xFF).toUInt8,
-      ((len >>> 8) &&& 0xFF).toUInt8, (nlen &&& 0xFF).toUInt8,
-      ((nlen >>> 8) &&& 0xFF).toUInt8] ++ data.extract pos (pos + blockSize)
-  else
-    let len := blockSize.toUInt16
-    let nlen := len ^^^ 0xFFFF
-    let hdr := ByteArray.mk #[0x00, (len &&& 0xFF).toUInt8,
-      ((len >>> 8) &&& 0xFF).toUInt8, (nlen &&& 0xFF).toUInt8,
-      ((nlen >>> 8) &&& 0xFF).toUInt8]
-    (hdr ++ data.extract pos (pos + blockSize)) ++
-      deflateStoredPure data (pos + blockSize)
-termination_by data.size - pos
-decreasing_by omega
-
 /-- Byte size of `deflateStoredPure data pos` *without materializing it*: each
     stored block is a 5-byte header plus its ≤65535 data bytes, so the total is
     computable in O(⌈remaining/65535⌉) steps (~16 for 1 MiB) instead of building
@@ -58,13 +35,78 @@ def storedBlockBytes (data : ByteArray) (pos : Nat := 0) : Nat :=
 termination_by data.size - pos
 decreasing_by omega
 
+/-- Loop of `deflateStoredPure`: append the stored blocks of `data` from `pos` on to `acc`. -/
+def deflateStoredLoop (data : ByteArray) (pos : Nat) (acc : ByteArray) : ByteArray :=
+  let blockSize := min (data.size - pos) 65535
+  let len := blockSize.toUInt16
+  let nlen := len ^^^ 0xFFFF
+  if _ : pos + blockSize ≥ data.size then
+    acc ++ ByteArray.mk #[0x01, (len &&& 0xFF).toUInt8,
+      ((len >>> 8) &&& 0xFF).toUInt8, (nlen &&& 0xFF).toUInt8,
+      ((nlen >>> 8) &&& 0xFF).toUInt8] ++ data.extract pos (pos + blockSize)
+  else
+    deflateStoredLoop data (pos + blockSize)
+      (acc ++ ByteArray.mk #[0x00, (len &&& 0xFF).toUInt8,
+        ((len >>> 8) &&& 0xFF).toUInt8, (nlen &&& 0xFF).toUInt8,
+        ((nlen >>> 8) &&& 0xFF).toUInt8] ++ data.extract pos (pos + blockSize))
+termination_by data.size - pos
+decreasing_by omega
+
+/-- Encodes data as stored DEFLATE blocks starting from position `pos`.
+    Each block has at most 65535 data bytes. The last block has BFINAL=1.
+    When `pos ≥ data.size`, produces a single final empty block.
+
+    It fills one buffer of the final size from the front. Building the output from the back
+    (the recursion of `deflateStoredPure_eq`, which the proofs use) would copy the whole tail
+    once per block: quadratic time and several times the memory. -/
+def deflateStoredPure (data : ByteArray) (pos : Nat := 0) : ByteArray :=
+  deflateStoredLoop data pos (ByteArray.emptyWithCapacity (storedBlockBytes data pos))
+
+private theorem deflateStoredLoop_append (data : ByteArray) (pos : Nat) (acc : ByteArray) :
+    deflateStoredLoop data pos acc = acc ++ deflateStoredLoop data pos .empty := by
+  induction hn : data.size - pos using Nat.strongRecOn generalizing pos acc with
+  | ind n ih =>
+    rw [deflateStoredLoop]
+    conv => rhs; rw [deflateStoredLoop]
+    by_cases h : pos + min (data.size - pos) 65535 ≥ data.size
+    · simp only [h, ↓reduceDIte, ByteArray.append_assoc, ByteArray.empty_append]
+    · simp only [h, ↓reduceDIte]
+      rw [ih _ (by omega) _ _ rfl, ih _ (by omega) _ (ByteArray.empty ++ _ ++ _) rfl]
+      simp only [ByteArray.append_assoc, ByteArray.empty_append]
+
+/-- `deflateStoredPure` block by block: the first block, followed by the encoding of the rest. -/
+theorem deflateStoredPure_eq (data : ByteArray) (pos : Nat) :
+    deflateStoredPure data pos =
+      let blockSize := min (data.size - pos) 65535
+      if _ : pos + blockSize ≥ data.size then
+        let len := blockSize.toUInt16
+        let nlen := len ^^^ 0xFFFF
+        ByteArray.mk #[0x01, (len &&& 0xFF).toUInt8,
+          ((len >>> 8) &&& 0xFF).toUInt8, (nlen &&& 0xFF).toUInt8,
+          ((nlen >>> 8) &&& 0xFF).toUInt8] ++ data.extract pos (pos + blockSize)
+      else
+        let len := blockSize.toUInt16
+        let nlen := len ^^^ 0xFFFF
+        let hdr := ByteArray.mk #[0x00, (len &&& 0xFF).toUInt8,
+          ((len >>> 8) &&& 0xFF).toUInt8, (nlen &&& 0xFF).toUInt8,
+          ((nlen >>> 8) &&& 0xFF).toUInt8]
+        (hdr ++ data.extract pos (pos + blockSize)) ++
+          deflateStoredPure data (pos + blockSize) := by
+  have h0 : ∀ p, deflateStoredPure data p = deflateStoredLoop data p .empty := fun _ => rfl
+  simp only [h0]
+  conv => lhs; rw [deflateStoredLoop]
+  by_cases h : pos + min (data.size - pos) 65535 ≥ data.size
+  · simp only [h, ↓reduceDIte, ByteArray.empty_append]
+  · simp only [h, ↓reduceDIte, ByteArray.empty_append]
+    exact deflateStoredLoop_append ..
+
 /-- `storedBlockBytes` computes exactly the size of the materialized stored
     encoding. Lets the dispatch size the stored candidate without building it. -/
 theorem storedBlockBytes_eq (data : ByteArray) (pos : Nat) :
     storedBlockBytes data pos = (deflateStoredPure data pos).size := by
   fun_induction storedBlockBytes data pos with
   | case1 pos hge =>
-    rw [deflateStoredPure]
+    rw [deflateStoredPure_eq]
     simp only [hge, ↓reduceDIte, ByteArray.size_append, ByteArray.size_extract]
     have hhdr : (ByteArray.mk #[(0x01 : UInt8),
         ((min (data.size - pos) 65535).toUInt16 &&& 0xFF).toUInt8,
@@ -74,7 +116,7 @@ theorem storedBlockBytes_eq (data : ByteArray) (pos : Nat) :
         = 5 := rfl
     rw [hhdr]; omega
   | case2 pos hlt ih =>
-    rw [deflateStoredPure]
+    rw [deflateStoredPure_eq]
     simp only [hlt, ↓reduceDIte, ByteArray.size_append, ByteArray.size_extract, ← ih]
     have hhdr : (ByteArray.mk #[(0x00 : UInt8),
         ((min (data.size - pos) 65535).toUInt16 &&& 0xFF).toUInt8,
@@ -396,7 +438,8 @@ private theorem deflateStoredPure_eq_final (data : ByteArray) (pos : Nat)
     (hpos : pos ≤ data.size) (h_final : data.size - pos ≤ 65535) :
     deflateStoredPure data pos =
       storedBlockHdr (data.size - pos) true ++ data.extract pos data.size := by
-  unfold deflateStoredPure storedBlockHdr
+  rw [deflateStoredPure_eq]
+  unfold storedBlockHdr
   simp only [show min (data.size - pos) 65535 = data.size - pos from by omega]
   rw [dite_eq_left (show pos + (data.size - pos) ≥ data.size from by omega)]
   simp only [show pos + (data.size - pos) = data.size from by omega, ↓reduceIte]
@@ -407,7 +450,7 @@ private theorem deflateStoredPure_eq_nonfinal (data : ByteArray) (pos : Nat)
     deflateStoredPure data pos =
       (storedBlockHdr 65535 false ++ data.extract pos (pos + 65535)) ++
         deflateStoredPure data (pos + 65535) := by
-  conv => lhs; unfold deflateStoredPure
+  conv => lhs; rw [deflateStoredPure_eq]
   have hneg : ¬(pos + 65535 ≥ data.size) := by omega
   simp only [show min (data.size - pos) 65535 = 65535 from by omega,
     dite_eq_right hneg, storedBlockHdr, Bool.false_eq_true, ↓reduceIte]

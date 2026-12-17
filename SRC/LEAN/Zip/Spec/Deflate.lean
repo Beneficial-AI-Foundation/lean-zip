@@ -916,7 +916,7 @@ private theorem toUInt16_toNat (n : Nat) (h : n < 65536) : n.toUInt16.toNat = n 
 private theorem bytesToBits_deflateStoredPure (data : ByteArray) (pos : Nat) :
     bytesToBits (Zip.Spec.DeflateStoredCorrect.deflateStoredPure data pos) =
     encodeStored (data.data.toList.drop pos) := by
-  unfold Zip.Spec.DeflateStoredCorrect.deflateStoredPure
+  rw [Zip.Spec.DeflateStoredCorrect.deflateStoredPure_eq]
   simp only []
   have hdata_len : data.data.toList.length = data.size := by
     unfold ByteArray.size; rfl

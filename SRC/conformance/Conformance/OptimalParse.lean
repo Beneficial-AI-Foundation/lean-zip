@@ -221,7 +221,7 @@ def tests : IO Unit := do
     throw (IO.userError "deflateRaw-9: incompressible input expanded past stored bound")
   -- Inputs above the memory gate now run the *windowed* optimal candidate
   -- (#2787): region-capped choice storage, byte-identical tokens, so the crown
-  -- survives past 64 MiB instead of collapsing to the split ratio. Verify both
+  -- survives past the gate instead of collapsing to the split ratio. Verify both
   -- tiers roundtrip through the whole `deflateRaw` dispatch above the gate.
   let big := mkConstantData (optimalMaxSize + 1)
   for lvl in [(9 : UInt8), 10] do

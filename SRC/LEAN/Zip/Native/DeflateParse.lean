@@ -1050,11 +1050,11 @@ def lz77OptimalFastIter (data : ByteArray) : Array LZ77Token :=
   let (chLen, chDist) := computeChoicesFast data
   optimalEmitIter data chLen chDist 0 #[]
 
-/-! ## Windowed parse (#2787): bounded live DP state past the 64 MiB gate
+/-! ## Windowed parse (#2787): bounded live DP state past the `optimalMaxSize` gate
 
 `computeChoices`/`computeChoicesFast` allocate two `data.size`-sized `Array Nat`
 choice arrays (the exact-DP peak's dominant cost — ≈2/3 of the resident set at
-64 MiB, so ≈16 B of the ≈27 B/byte marginal, which is what forces the
+64 MiB, so ≈16 B of the ≈27 B/byte marginal, which is the reason for the
 `optimalMaxSize` gate). This windowed twin caps that live state to **one region**
 at a time: it fills a region's choices into *region-local* buffers (relative
 index), emits that region's tokens immediately, and discards the buffers before

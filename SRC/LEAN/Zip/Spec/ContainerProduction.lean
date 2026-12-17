@@ -158,7 +158,7 @@ theorem gzip_decompress_compress (data : ByteArray) (level : UInt8)
   simp only [hcsz, ↓reduceIte]
   rw [hn, GzipDecode.decompressLoop]
   simp only [hpos, hmagic, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind, Except.bind,
-    ByteArray.size_empty, Nat.sub_zero, hmem, hsz]
+    ByteArray.size_empty, Nat.sub_zero, hmem, GzipDecode.appendMember_eq, hsz]
   rw [GzipDecode.decompressLoop.eq_def]
   simp
 

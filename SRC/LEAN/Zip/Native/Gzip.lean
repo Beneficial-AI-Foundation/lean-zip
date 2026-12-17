@@ -106,19 +106,22 @@ def parseHeader (data : ByteArray) (pos : Nat) : Except String Nat := do
     `Zip.Native.inflateRawSized_agrees`, so the choice of decoder never changes
     the decoded bytes or the returned `endPos` — unconditionally
     (`Zip.Native.GzipDecode.inflateMember_eq`). A wrong hint makes the fastloop's
-    exact-size contract reject and fall back to the push `inflateRaw`. The
-    CRC32 / ISIZE trailer checks below stay integrity checks, not soundness
-    backstops. -/
+    exact-size contract reject and fall back to the push `inflateRaw`. Above
+    `presizeCap` a plausible ISIZE (bounded by the input size and the budget as
+    above) only reserves capacity for the push decoder, which saves the copies of
+    a buffer that grows by doubling. The CRC32 / ISIZE trailer checks below stay
+    integrity checks, not soundness backstops. -/
 def decompressMember (data : ByteArray) (pos memberMax : Nat) (first : Bool) :
     Except String (ByteArray × Nat) := do
   let start ← parseHeader data pos
   let (decompressed, endPos) ←
     if first then
       let isize := (Binary.readUInt32LE data (data.size - 4)).toNat
-      let exact := isize ≤ presizeCap && isize ≤ maxExpansion * data.size
-        && isize ≤ memberMax && memberMax < UInt32.size
+      let plausible := isize ≤ maxExpansion * data.size && isize ≤ memberMax
+      let exact := isize ≤ presizeCap && plausible && memberMax < UInt32.size
         && memberMax < USize.size && data.size < USize.size
-      Inflate.inflateRawSized data start memberMax (sizeHint := isize) (exact := exact)
+      Inflate.inflateRawSized data start memberMax
+        (sizeHint := if plausible then isize else 0) (exact := exact)
     else
       Inflate.inflateRaw data start memberMax
   -- Parse trailer: CRC32 (4 bytes LE) + ISIZE (4 bytes LE)
@@ -134,6 +137,19 @@ def decompressMember (data : ByteArray) (pos memberMax : Nat) (first : Bool) :
   unless actualSize == expectedSize do
     throw s!"Gzip: size mismatch: expected {expectedSize}, got {actualSize}"
   return (decompressed, endPos + 8)
+
+/-- `result ++ member`, without copying `member` when `result` is empty (the usual file
+    has one member). -/
+def appendMember (result member : ByteArray) : ByteArray :=
+  if result.size = 0 then member else result ++ member
+
+@[simp] theorem appendMember_eq (result member : ByteArray) :
+    appendMember result member = result ++ member := by
+  unfold appendMember
+  split
+  · rename_i h
+    rw [ByteArray.size_eq_zero_iff.mp h, ByteArray.empty_append]
+  · rfl
 
 /-- Member loop of `decompress`. `fuel` bounds the number of members still
     allowed (it exists for termination: `decompress` passes the input size, and a
@@ -158,7 +174,7 @@ def decompressLoop (data : ByteArray) (maxOutputSize : Nat) (fuel pos : Nat)
       -- `maxOutputSize`.
       let (decompressed, pos') ←
         decompressMember data pos (maxOutputSize - result.size) first
-      let result := result ++ decompressed
+      let result := appendMember result decompressed
       if result.size > maxOutputSize then
         throw "Gzip: total output exceeds maximum size"
       decompressLoop data maxOutputSize fuel pos' result false

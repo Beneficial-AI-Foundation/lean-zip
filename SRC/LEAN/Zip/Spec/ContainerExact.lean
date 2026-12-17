@@ -247,7 +247,7 @@ theorem decompress_single_ok_iff (data : ByteArray) (maxOutputSize : Nat) (out :
     rw [hraw] at hraw'; injection hraw' with hraw'; injection hraw' with ho he; subst ho; subst he
     have hsz : ¬ (ByteArray.empty ++ out).size > maxOutputSize := by
       simp only [ByteArray.size_append, ByteArray.size_empty]; omega
-    simp only [hsz, ↓reduceIte]
+    simp only [appendMember_eq, hsz, ↓reduceIte]
     rw [decompressLoop.eq_def]
     have hres : (ByteArray.empty ++ out) = out := ByteArray.empty_append
     rcases hlast with hl | hl
@@ -295,7 +295,7 @@ theorem decompress_single_ok_iff' (data : ByteArray) (maxOutputSize : Nat) (out 
     rw [hraw] at hraw'; injection hraw' with hraw'; injection hraw' with ho he; subst ho; subst he
     have hsz : ¬ (ByteArray.empty ++ out).size > maxOutputSize := by
       simp only [ByteArray.size_append, ByteArray.size_empty]; omega
-    simp only [hsz, ↓reduceIte]
+    simp only [appendMember_eq, hsz, ↓reduceIte]
     rw [decompressLoop.eq_def]
     have hres : (ByteArray.empty ++ out) = out := ByteArray.empty_append
     rcases hlast with hl | hl

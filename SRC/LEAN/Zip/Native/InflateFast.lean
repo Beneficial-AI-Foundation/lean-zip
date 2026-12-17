@@ -816,7 +816,8 @@ def inflateSized (data : ByteArray) (maxOutputSize : Nat := 1024 * 1024 * 1024)
     `inflateRaw`. It is proven equal to `inflateRaw` for every `USize`-representable
     input (`Zip.Native.inflateRawSized_agrees`), so it never changes the decoded
     bytes or `endPos`. Without an exact bounded size we decode with `inflateRaw`
-    directly. -/
+    directly, keeping `sizeHint` as its inert capacity hint (so the caller must bound it
+    even when `exact = false`). -/
 def inflateRawSized (data : ByteArray) (startPos : Nat := 0)
     (maxOutputSize : Nat := 1024 * 1024 * 1024) (sizeHint : Nat := 0)
     (exact : Bool := false) : Except String (ByteArray × Nat) :=
@@ -825,7 +826,7 @@ def inflateRawSized (data : ByteArray) (startPos : Nat := 0)
     | .ok r => .ok r
     | .error _ => inflateRaw data startPos maxOutputSize
   else
-    inflateRaw data startPos maxOutputSize
+    inflateRaw data startPos maxOutputSize sizeHint
 
 end Inflate
 end Zip.Native

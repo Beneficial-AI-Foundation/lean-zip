@@ -41,6 +41,14 @@ use (invalid bytes become U+FFFD), so the file is not found.
 It is a terminal program and has no window. On Windows run it from PowerShell or the Command
 Prompt; on macOS from Terminal.
 
+On a Mac: leanzip is a Terminal program, not an app. Double-clicking it in Finder does not work:
+macOS says it cannot be opened or is "not an app", even though it is signed with an Apple
+Developer ID and notarized by Apple. Open Terminal and run it by its path, for example
+    /Volumes/leanzip/leanzip/leanzip mybigfile.dat
+from the opened disk image, or copy the folder to your home folder first
+(ditto /Volumes/leanzip/leanzip ~/leanzip). The disk image has a READ ME FIRST.txt with these
+steps.
+
 First run
 ---------
 macOS: the copy on VeriApps is signed and notarized by Apple and starts without a warning. A
